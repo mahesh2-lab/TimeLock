@@ -1,0 +1,343 @@
+package com.heymahesh.timelock.ui.settings
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.heymahesh.timelock.data.preferences.AppTheme
+import com.heymahesh.timelock.data.preferences.MessageTone
+import com.heymahesh.timelock.ui.components.MaxContentWidthContainer
+import com.heymahesh.timelock.ui.components.TimeLockCard
+import com.heymahesh.timelock.ui.components.TimeLockToggle
+import com.heymahesh.timelock.ui.theme.TimeLockTheme
+import com.heymahesh.timelock.util.PermissionsUtil
+
+@Composable
+fun SettingsScreen(
+    viewModel: SettingsViewModel = viewModel(),
+    onOpenPermissionsScreen: () -> Unit
+) {
+    val settings by viewModel.settings.collectAsState()
+    val personalization by viewModel.personalization.collectAsState()
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    var allRequiredGranted by remember {
+        mutableStateOf(
+            PermissionsUtil.isAccessibilityGranted(context) &&
+                    PermissionsUtil.isOverlayGranted(context) &&
+                    PermissionsUtil.isBatteryOptimizationIgnored(context) &&
+                    PermissionsUtil.isNotificationGranted(context)
+        )
+    }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                allRequiredGranted =
+                    PermissionsUtil.isAccessibilityGranted(context) &&
+                            PermissionsUtil.isOverlayGranted(context) &&
+                            PermissionsUtil.isBatteryOptimizationIgnored(context) &&
+                            PermissionsUtil.isNotificationGranted(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.background
+    ) {
+        MaxContentWidthContainer(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(TimeLockTheme.spacing.pageMargin)
+                .verticalScroll(rememberScrollState()),
+            maxWidth = 720.dp
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
+
+                Text(
+                    text = "Settings",
+                    style = TimeLockTheme.typography.headlineLgMobile,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
+
+                // Make It Yours Section (Hidden by default, underlying functionality preserved)
+                val showMakeItYoursForm = false
+                if (showMakeItYoursForm) {
+                    Text(
+                        text = "Make it yours",
+                        style = TimeLockTheme.typography.titleLg,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+
+                    Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
+
+                    TimeLockCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                    ) {
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(TimeLockTheme.spacing.gutterMd)
+                        ) {
+                            OutlinedTextField(
+                                value = personalization.userName,
+                                onValueChange = { viewModel.updateUserName(it) },
+                                label = { Text("Your name") },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                shape = TimeLockTheme.shapes.md
+                            )
+
+                            OutlinedTextField(
+                                value = personalization.friendName,
+                                onValueChange = { viewModel.updateFriendDetails(it, personalization.friendPhone) },
+                                label = { Text("Friend's name (for call button & alerts)") },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                shape = TimeLockTheme.shapes.md
+                            )
+
+                            OutlinedTextField(
+                                value = personalization.friendPhone,
+                                onValueChange = { viewModel.updateFriendDetails(personalization.friendName, it) },
+                                label = { Text("Friend's phone number (optional)") },
+                                modifier = Modifier.fillMaxWidth(),
+                                singleLine = true,
+                                shape = TimeLockTheme.shapes.md
+                            )
+
+                            Text(
+                                text = "Message tone",
+                                style = TimeLockTheme.typography.titleMd,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                listOf(
+                                    MessageTone.FUNNY to "Funny 😄",
+                                    MessageTone.SWEET to "Sweet 💛",
+                                    MessageTone.FIRM to "Firm 🔒"
+                                ).forEach { (tone, label) ->
+                                    val isSelected = personalization.messageTone == tone
+                                    FilterChip(
+                                        selected = isSelected,
+                                        onClick = { viewModel.updateMessageTone(tone) },
+                                        label = { Text(text = label, style = TimeLockTheme.typography.labelLg) },
+                                        shape = TimeLockTheme.shapes.full,
+                                        colors = FilterChipDefaults.filterChipColors(
+                                            selectedContainerColor = TimeLockTheme.statusColors.statusActive,
+                                            selectedLabelColor = TimeLockTheme.statusColors.onStatusActive
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
+                }
+
+                // Limits & Security Section
+                Text(
+                    text = "Limits & Security",
+                    style = TimeLockTheme.typography.titleLg,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
+
+                TimeLockCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ) {
+                    Column {
+                        TimeLockToggle(
+                            checked = settings.strictMode,
+                            onCheckedChange = { viewModel.toggleStrictMode(it) },
+                            title = "Strict mode",
+                            description = "Limits cannot be raised, paused, or deleted after reached."
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
+
+                // Notifications Section
+                Text(
+                    text = "Notifications",
+                    style = TimeLockTheme.typography.titleLg,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
+
+                TimeLockCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ) {
+                    Column {
+                        TimeLockToggle(
+                            checked = settings.warn5min,
+                            onCheckedChange = { viewModel.toggleWarn5min(it) },
+                            title = "5 minutes remaining alert",
+                            description = "Receive a heads-up notification when 5 minutes remain."
+                        )
+
+                        HorizontalDivider(modifier = Modifier.padding(vertical = TimeLockTheme.spacing.gutterMd))
+
+                        TimeLockToggle(
+                            checked = settings.warn1min,
+                            onCheckedChange = { viewModel.toggleWarn1min(it) },
+                            title = "1 minute remaining banner",
+                            description = "Show a top banner when 1 minute remains."
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
+
+                // Appearance Section
+                Text(
+                    text = "Appearance",
+                    style = TimeLockTheme.typography.titleLg,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
+
+                TimeLockCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ) {
+                    Column {
+                        val themes = listOf(
+                            AppTheme.SYSTEM to "System default",
+                            AppTheme.LIGHT to "Light theme",
+                            AppTheme.DARK to "Dark theme"
+                        )
+                        themes.forEachIndexed { index, (theme, label) ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(TimeLockTheme.shapes.sm)
+                                    .clickable { viewModel.updateTheme(theme) }
+                                    .padding(vertical = TimeLockTheme.spacing.gutterSm, horizontal = TimeLockTheme.spacing.gutterXs),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = TimeLockTheme.typography.titleMd,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(modifier = Modifier.width(TimeLockTheme.spacing.gutterLg))
+                                RadioButton(
+                                    selected = settings.theme == theme,
+                                    onClick = { viewModel.updateTheme(theme) },
+                                    colors = RadioButtonDefaults.colors(
+                                        selectedColor = TimeLockTheme.statusColors.statusActive,
+                                        unselectedColor = TimeLockTheme.statusColors.statusPaused
+                                    )
+                                )
+                            }
+
+                            if (index < themes.lastIndex) {
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
+
+                // Permissions Status Section
+                Text(
+                    text = "Permissions",
+                    style = TimeLockTheme.typography.titleLg,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
+
+                val permCardContainer = if (allRequiredGranted) {
+                    TimeLockTheme.statusColors.statusActiveContainer
+                } else {
+                    TimeLockTheme.statusColors.statusWarningContainer
+                }
+
+                val permCardContent = if (allRequiredGranted) {
+                    TimeLockTheme.statusColors.onStatusActiveContainer
+                } else {
+                    TimeLockTheme.statusColors.onStatusWarningContainer
+                }
+
+                TimeLockCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenPermissionsScreen() },
+                    containerColor = permCardContainer
+                ) {
+                    Text(
+                        text = if (allRequiredGranted) "All permissions granted" else "Action required: Permission missing",
+                        style = TimeLockTheme.typography.titleMd,
+                        color = permCardContent
+                    )
+                    Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterXs))
+                    Text(
+                        text = if (allRequiredGranted) "TimeLock is active and fully functional." else "Tap to review permission status.",
+                        style = TimeLockTheme.typography.bodyMd,
+                        color = permCardContent
+                    )
+                }
+            }
+        }
+    }
+}
