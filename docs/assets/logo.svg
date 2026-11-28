@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108" role="img" aria-label="TimeLock Logo">
+  <rect width="108" height="108" rx="24" fill="#003828"/>
+  <path fill="#8AD5B7" d="M54,20 L26,34 V52 C26,70 38,84 54,88 C70,84 82,70 82,52 V34 L54,20 Z"/>
+  <path fill="#003828" d="M40,38 H68 V44 L58,54 L68,64 V70 H40 V64 L50,54 L40,44 Z"/>
+</svg>
