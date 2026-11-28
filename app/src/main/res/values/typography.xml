@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- TimeLock Design System Typography Styles -->
+
+    <style name="TextAppearance.TimeLock.DisplayLarge" parent="TextAppearance.Material3.DisplayLarge">
+        <item name="android:textSize">44sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">-0.011</item> <!-- -0.5px at 44px -->
+    </style>
+
+    <style name="TextAppearance.TimeLock.DisplayLargeMobile" parent="TextAppearance.Material3.DisplayLarge">
+        <item name="android:textSize">32sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">-0.015</item> <!-- -0.5px at 32px -->
+    </style>
+
+    <style name="TextAppearance.TimeLock.HeadlineLarge" parent="TextAppearance.Material3.HeadlineLarge">
+        <item name="android:textSize">34sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">-0.007</item> <!-- -0.25px at 34px -->
+    </style>
+
+    <style name="TextAppearance.TimeLock.HeadlineLargeMobile" parent="TextAppearance.Material3.HeadlineLarge">
+        <item name="android:textSize">28sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">-0.009</item> <!-- -0.25px at 28px -->
+    </style>
+
+    <style name="TextAppearance.TimeLock.HeadlineMedium" parent="TextAppearance.Material3.HeadlineMedium">
+        <item name="android:textSize">22sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+
+    <style name="TextAppearance.TimeLock.TitleLarge" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:textSize">18sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+
+    <style name="TextAppearance.TimeLock.TitleMedium" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:textSize">16sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+
+    <style name="TextAppearance.TimeLock.BodyLarge" parent="TextAppearance.Material3.BodyLarge">
+        <item name="android:textSize">16sp</item>
+        <item name="android:textStyle">normal</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+
+    <style name="TextAppearance.TimeLock.BodyMedium" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textStyle">normal</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+
+    <style name="TextAppearance.TimeLock.LabelLarge" parent="TextAppearance.Material3.LabelLarge">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0.007</item> <!-- 0.1px at 14px -->
+    </style>
+
+    <style name="TextAppearance.TimeLock.LabelMedium" parent="TextAppearance.Material3.LabelMedium">
+        <item name="android:textSize">12sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0.016</item> <!-- 0.2px at 12px -->
+    </style>
+
+    <style name="TextAppearance.TimeLock.LabelSmall" parent="TextAppearance.Material3.LabelSmall">
+        <item name="android:textSize">11sp</item>
+        <item name="android:textStyle">normal</item>
+        <item name="android:letterSpacing">0.027</item> <!-- 0.3px at 11px -->
+    </style>
+
+    <style name="TextAppearance.TimeLock.MonoLarge" parent="TextAppearance.Material3.DisplayMedium">
+        <item name="android:textSize">28sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:typeface">monospace</item>
+        <item name="android:fontFeatureSettings">"tnum"</item>
+        <item name="android:letterSpacing">-0.009</item>
+    </style>
+
+    <style name="TextAppearance.TimeLock.MonoMedium" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:textSize">14sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:typeface">monospace</item>
+        <item name="android:fontFeatureSettings">"tnum"</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+</resources>

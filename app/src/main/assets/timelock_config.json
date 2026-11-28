@@ -1,0 +1,6 @@
+{
+  "appName": "TimeLock",
+  "version": "1.0",
+  "offlineOnly": true,
+  "defaultResetHour": 0
+}

@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- General Application -->
+    <string name="app_name">TimeLock</string>
+    <string name="accessibility_service_description">Detects which app is open so TimeLock can step in on time when daily limits are reached. All processing stays 100% on your device.</string>
+
+    <!-- Notification Channels -->
+    <string name="notification_channel_id_warnings">timelock_warnings</string>
+    <string name="notification_channel_name_warnings">Time Lock Warnings</string>
+    <string name="notification_channel_desc_warnings">Notifications for 5-minute and 1-minute limit warnings.</string>
+
+    <string name="notification_channel_id_service">timelock_service</string>
+    <string name="notification_channel_name_service">App Limit Tracking</string>
+    <string name="notification_channel_desc_service">Foreground notification showing active screen time monitoring status.</string>
+
+    <!-- Permissions explainer strings -->
+    <string name="perm_accessibility_title">Accessibility service</string>
+    <string name="perm_accessibility_reason">Detects which app is open so TimeLock can step in on time.</string>
+    <string name="perm_overlay_title">Display over other apps</string>
+    <string name="perm_overlay_reason">Shows the block screen seamlessly when your limit is reached.</string>
+    <string name="perm_battery_title">Battery optimization off</string>
+    <string name="perm_battery_reason">Keeps limits working accurately in the background.</string>
+    <string name="perm_notification_title">Notifications</string>
+    <string name="perm_notification_reason">Sends gentle warnings before your limit runs out.</string>
+    <string name="perm_usage_title">Usage access</string>
+    <string name="perm_usage_reason">Provides enhanced app usage stats and insights.</string>
+</resources>

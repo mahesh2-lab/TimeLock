@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Semantic Status Colors for TimeLock Design System -->
+    <attr name="statusActive" format="color" />
+    <attr name="onStatusActive" format="color" />
+    <attr name="statusActiveContainer" format="color" />
+    <attr name="onStatusActiveContainer" format="color" />
+
+    <attr name="statusWarning" format="color" />
+    <attr name="onStatusWarning" format="color" />
+    <attr name="statusWarningContainer" format="color" />
+    <attr name="onStatusWarningContainer" format="color" />
+
+    <attr name="statusBlocked" format="color" />
+    <attr name="onStatusBlocked" format="color" />
+    <attr name="statusBlockedContainer" format="color" />
+    <attr name="onStatusBlockedContainer" format="color" />
+
+    <attr name="statusPaused" format="color" />
+    <attr name="onStatusPaused" format="color" />
+    <attr name="statusPausedContainer" format="color" />
+    <attr name="onStatusPausedContainer" format="color" />
+
+    <!-- Material 3 Surface Tiers -->
+    <attr name="surfaceDim" format="color" />
+    <attr name="surfaceBright" format="color" />
+    <attr name="surfaceContainerLowest" format="color" />
+    <attr name="surfaceContainerLow" format="color" />
+    <attr name="surfaceContainer" format="color" />
+    <attr name="surfaceContainerHigh" format="color" />
+    <attr name="surfaceContainerHighest" format="color" />
+</resources>
