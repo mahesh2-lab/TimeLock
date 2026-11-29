@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,7 +24,9 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.EmojiEvents
@@ -45,6 +48,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewFontScale
+import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -60,6 +66,19 @@ fun StatsScreen(
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
 
+    StatsContent(
+        uiState = uiState,
+        context = context,
+        onTimeFrameSelected = { viewModel.setTimeFrame(it) }
+    )
+}
+
+@Composable
+fun StatsContent(
+    uiState: StatsUiState,
+    context: Context = LocalContext.current,
+    onTimeFrameSelected: (StatsTimeFrame) -> Unit = {}
+) {
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
@@ -83,9 +102,11 @@ fun StatsScreen(
 
                 Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterMd))
 
-                // Timeframe Segmented Chips
+                // Timeframe Segmented Chips (Scrollable for small screens/font scales)
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(TimeLockTheme.spacing.gutterSm)
                 ) {
                     listOf(
@@ -96,7 +117,7 @@ fun StatsScreen(
                         val isSelected = uiState.timeFrame == frame
                         FilterChip(
                             selected = isSelected,
-                            onClick = { viewModel.setTimeFrame(frame) },
+                            onClick = { onTimeFrameSelected(frame) },
                             label = { Text(text = label, style = TimeLockTheme.typography.labelLg) },
                             shape = TimeLockTheme.shapes.full,
                             colors = FilterChipDefaults.filterChipColors(
@@ -296,7 +317,8 @@ fun StatsScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f),
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState()),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
@@ -429,4 +451,25 @@ private fun formatMin(min: Int): String {
     val h = min / 60
     val m = min % 60
     return if (h > 0) "${h}h ${m}m" else "${m}m"
+}
+
+@PreviewScreenSizes
+@PreviewFontScale
+@Preview(showBackground = true)
+@Composable
+fun StatsScreenPreview() {
+    TimeLockTheme {
+        StatsContent(
+            uiState = StatsUiState(
+                timeFrame = StatsTimeFrame.TODAY,
+                totalTimeUsedMs = 120 * 60 * 1000L,
+                streakDays = 5,
+                isLoading = false,
+                weeklyBarData = listOf(
+                    DailyBarData("Mon", java.time.LocalDate.now().minusDays(1), 30 * 60 * 1000L, isOverLimit = false, isToday = false),
+                    DailyBarData("Tue", java.time.LocalDate.now(), 45 * 60 * 1000L, isOverLimit = false, isToday = true)
+                )
+            )
+        )
+    }
 }

@@ -1,5 +1,6 @@
 package com.heymahesh.timelock.ui.block
 
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedContent
@@ -20,6 +21,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,6 +29,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
@@ -61,6 +64,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewFontScale
+import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.heymahesh.timelock.data.messages.MessagePicker
@@ -74,6 +79,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 
+@SuppressLint("UnusedBoxWithConstraintsScope")
 @Composable
 fun BlockScreen(
     packageName: String,
@@ -138,213 +144,222 @@ fun BlockScreen(
                 MaxContentWidthContainer(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = TimeLockTheme.spacing.pageMargin)
-                        .verticalScroll(rememberScrollState()),
+                        .imePadding()
+                        .padding(horizontal = TimeLockTheme.spacing.pageMargin),
                     maxWidth = 480.dp
                 ) {
-                    AnimatedVisibility(
-                        visible = isVisible,
-                        enter = fadeIn(animationSpec = tween(500)) + scaleIn(initialScale = 0.92f, animationSpec = tween(500, easing = FastOutSlowInEasing)),
-                        exit = fadeOut() + scaleOut()
+                    BoxWithConstraints(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = TimeLockTheme.spacing.section),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
+                        val currentMaxHeight = maxHeight
+                        val timerSize = (currentMaxHeight * 0.34f).coerceIn(170.dp, 230.dp)
+
+                        AnimatedVisibility(
+                            visible = isVisible,
+                            enter = fadeIn(animationSpec = tween(500)) + scaleIn(initialScale = 0.92f, animationSpec = tween(500, easing = FastOutSlowInEasing)),
+                            exit = fadeOut() + scaleOut()
                         ) {
-                            Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterMd))
-
-                            // Top Badge Pill
-                            Surface(
-                                shape = TimeLockTheme.shapes.full,
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                modifier = Modifier.clip(TimeLockTheme.shapes.full)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(24.dp)
-                                            .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.onSurface),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Lock,
-                                            contentDescription = "Locked",
-                                            tint = MaterialTheme.colorScheme.surface,
-                                            modifier = Modifier.size(14.dp)
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Text(
-                                        text = "$appName · Daily limit reached",
-                                        style = TimeLockTheme.typography.labelLg,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterXl))
-
-                            // Headline
-                            val userName = personalization.userName.ifBlank { "Alex" }
-                            Text(
-                                text = "Nice work today, $userName.\nThat's your limit.",
-                                fontSize = 32.sp,
-                                fontWeight = FontWeight.Bold,
-                                lineHeight = 38.sp,
-                                textAlign = TextAlign.Center,
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
-
-                            Spacer(modifier = Modifier.height(TimeLockTheme.spacing.section))
-
-                            // Animated Circular Countdown Ring
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .size(230.dp)
-                                    .scale(pulseScale)
-                            ) {
-                                // Background ring
-                                CircularProgressIndicator(
-                                    progress = { 1f },
-                                    modifier = Modifier.size(230.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                    strokeWidth = 14.dp
-                                )
-
-                                val resetDurationMs = 24 * 60 * 60 * 1000L
-                                val targetProgress = (timeRemainingMs.toFloat() / resetDurationMs.toFloat()).coerceIn(0.05f, 1f)
-                                val animatedProgress by animateFloatAsState(
-                                    targetValue = targetProgress,
-                                    animationSpec = tween(durationMillis = 1000, easing = LinearEasing),
-                                    label = "animatedProgress"
-                                )
-
-                                CircularProgressIndicator(
-                                    progress = { animatedProgress },
-                                    modifier = Modifier.size(230.dp),
-                                    color = TimeLockTheme.statusColors.statusActive,
-                                    strokeWidth = 14.dp
-                                )
-
-                                // Center text with Animated Content for timer digits
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
-                                ) {
-                                    Text(
-                                        text = "UNLOCKS IN",
-                                        style = TimeLockTheme.typography.labelSm,
-                                        color = TimeLockTheme.statusColors.statusPaused,
-                                        letterSpacing = 1.5.sp
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
-
-                                    AnimatedContent(
-                                        targetState = formatCountdown(timeRemainingMs),
-                                        transitionSpec = {
-                                            fadeIn(animationSpec = tween(300)) togetherWith fadeOut(animationSpec = tween(300))
-                                        },
-                                        label = "countdownAnimation"
-                                    ) { countdownText ->
-                                        Text(
-                                            text = countdownText,
-                                            fontSize = 38.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onBackground
-                                        )
-                                    }
-
-                                    Spacer(modifier = Modifier.height(4.dp))
-
-                                    val formattedResetTime = String.format("%02d:00 AM", if (resetHour == 0) 12 else resetHour)
-                                    Text(
-                                        text = "Tomorrow at $formattedResetTime",
-                                        style = TimeLockTheme.typography.bodyMd,
-                                        color = TimeLockTheme.statusColors.statusPaused
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.height(TimeLockTheme.spacing.section))
-
-                            // Supportive Message Quote
-                            Text(
-                                text = blockMessage,
-                                style = TimeLockTheme.typography.titleLg,
-                                textAlign = TextAlign.Center,
-                                color = TimeLockTheme.statusColors.statusPaused,
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = TimeLockTheme.spacing.gutterMd)
-                            )
-
-                            Spacer(modifier = Modifier.height(TimeLockTheme.spacing.section))
-
-                            // Action Buttons Column
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(TimeLockTheme.spacing.gutterMd)
+                                    .padding(vertical = TimeLockTheme.spacing.gutterLg),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
                             ) {
-                                // Primary Close App Button
-                                TimeLockPrimaryButton(
-                                    text = "Close $appName",
-                                    onClick = onGoHome,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    containerColor = TimeLockTheme.statusColors.statusActive,
-                                    contentColor = TimeLockTheme.statusColors.onStatusActive
+                                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
+
+                                // Top Badge Pill
+                                Surface(
+                                    shape = TimeLockTheme.shapes.full,
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    modifier = Modifier.clip(TimeLockTheme.shapes.full)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(24.dp)
+                                                .clip(CircleShape)
+                                                .background(MaterialTheme.colorScheme.onSurface),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Lock,
+                                                contentDescription = "Locked",
+                                                tint = MaterialTheme.colorScheme.surface,
+                                                modifier = Modifier.size(14.dp)
+                                            )
+                                        }
+                                        Spacer(modifier = Modifier.width(10.dp))
+                                        Text(
+                                            text = "$appName · Daily limit reached",
+                                            style = TimeLockTheme.typography.labelLg,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
+
+                                // Headline
+                                val userName = personalization.userName.ifBlank { "Alex" }
+                                Text(
+                                    text = "Nice work today, $userName.\nThat's your limit.",
+                                    fontSize = 28.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    lineHeight = 34.sp,
+                                    textAlign = TextAlign.Center,
+                                    color = MaterialTheme.colorScheme.onBackground
                                 )
 
-                                // Secondary Call Friend Button if phone provided
-                                if (personalization.friendPhone.isNotBlank()) {
-                                    val friend = personalization.friendName.ifBlank { "Sam" }
-                                    OutlinedButton(
-                                        onClick = {
-                                            val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${personalization.friendPhone}"))
-                                            context.startActivity(intent)
-                                        },
+                                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
+
+                                // Animated Circular Countdown Ring
+                                Box(
+                                    contentAlignment = Alignment.Center,
+                                    modifier = Modifier
+                                        .size(timerSize)
+                                        .scale(pulseScale)
+                                ) {
+                                    // Background ring
+                                    CircularProgressIndicator(
+                                        progress = { 1f },
+                                        modifier = Modifier.size(timerSize),
+                                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                        strokeWidth = 12.dp
+                                    )
+
+                                    val resetDurationMs = 24 * 60 * 60 * 1000L
+                                    val targetProgress = (timeRemainingMs.toFloat() / resetDurationMs.toFloat()).coerceIn(0.05f, 1f)
+                                    val animatedProgress by animateFloatAsState(
+                                        targetValue = targetProgress,
+                                        animationSpec = tween(durationMillis = 1000, easing = LinearEasing),
+                                        label = "animatedProgress"
+                                    )
+
+                                    CircularProgressIndicator(
+                                        progress = { animatedProgress },
+                                        modifier = Modifier.size(timerSize),
+                                        color = TimeLockTheme.statusColors.statusActive,
+                                        strokeWidth = 12.dp
+                                    )
+
+                                    // Center text with Animated Content for timer digits
+                                    Column(
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.Center
+                                    ) {
+                                        Text(
+                                            text = "UNLOCKS IN",
+                                            style = TimeLockTheme.typography.labelSm,
+                                            color = TimeLockTheme.statusColors.statusPaused,
+                                            letterSpacing = 1.5.sp
+                                        )
+                                        Spacer(modifier = Modifier.height(2.dp))
+
+                                        AnimatedContent(
+                                            targetState = formatCountdown(timeRemainingMs),
+                                            transitionSpec = {
+                                                fadeIn(animationSpec = tween(300)) togetherWith fadeOut(animationSpec = tween(300))
+                                            },
+                                            label = "countdownAnimation"
+                                        ) { countdownText ->
+                                            Text(
+                                                text = countdownText,
+                                                fontSize = 32.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.onBackground
+                                            )
+                                        }
+
+                                        Spacer(modifier = Modifier.height(2.dp))
+
+                                        val formattedResetTime = String.format("%02d:00 AM", if (resetHour == 0) 12 else resetHour)
+                                        Text(
+                                            text = "Tomorrow at $formattedResetTime",
+                                            style = TimeLockTheme.typography.labelSm,
+                                            color = TimeLockTheme.statusColors.statusPaused
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
+
+                                // Supportive Message Quote
+                                Text(
+                                    text = blockMessage,
+                                    style = TimeLockTheme.typography.bodyLg,
+                                    textAlign = TextAlign.Center,
+                                    color = TimeLockTheme.statusColors.statusPaused,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = TimeLockTheme.spacing.gutterMd)
+                                )
+
+                                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
+
+                                // Action Buttons Column
+                                Column(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalArrangement = Arrangement.spacedBy(TimeLockTheme.spacing.gutterMd)
+                                ) {
+                                    // Primary Close App Button
+                                    TimeLockPrimaryButton(
+                                        text = "Close $appName",
+                                        onClick = onGoHome,
                                         modifier = Modifier.fillMaxWidth(),
-                                        shape = TimeLockTheme.shapes.full
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Call,
-                                            contentDescription = null,
-                                            tint = TimeLockTheme.statusColors.statusActive,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(TimeLockTheme.spacing.gutterSm))
-                                        Text(
-                                            text = "Call $friend",
-                                            style = TimeLockTheme.typography.labelLg,
-                                            color = MaterialTheme.colorScheme.onBackground
-                                        )
+                                        containerColor = TimeLockTheme.statusColors.statusActive,
+                                        contentColor = TimeLockTheme.statusColors.onStatusActive
+                                    )
+
+                                    // Secondary Call Friend Button if phone provided
+                                    if (personalization.friendPhone.isNotBlank()) {
+                                        val friend = personalization.friendName.ifBlank { "Sam" }
+                                        OutlinedButton(
+                                            onClick = {
+                                                val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${personalization.friendPhone}"))
+                                                context.startActivity(intent)
+                                            },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            shape = TimeLockTheme.shapes.full
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Call,
+                                                contentDescription = null,
+                                                tint = TimeLockTheme.statusColors.statusActive,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(TimeLockTheme.spacing.gutterSm))
+                                            Text(
+                                                text = "Call $friend",
+                                                style = TimeLockTheme.typography.labelLg,
+                                                color = MaterialTheme.colorScheme.onBackground
+                                            )
+                                        }
+                                    }
+
+                                    // Need more time link if not in strict mode
+                                    if (!strictMode) {
+                                        TextButton(
+                                            onClick = onNeedMoreTime,
+                                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                                        ) {
+                                            Text(
+                                                text = "Need more time?",
+                                                style = TimeLockTheme.typography.labelLg,
+                                                color = TimeLockTheme.statusColors.statusActive,
+                                                textDecoration = TextDecoration.Underline
+                                            )
+                                        }
                                     }
                                 }
 
-                                // Need more time link if not in strict mode
-                                if (!strictMode) {
-                                    TextButton(
-                                        onClick = onNeedMoreTime,
-                                        modifier = Modifier.align(Alignment.CenterHorizontally)
-                                    ) {
-                                        Text(
-                                            text = "Need more time?",
-                                            style = TimeLockTheme.typography.labelLg,
-                                            color = TimeLockTheme.statusColors.statusActive,
-                                            textDecoration = TextDecoration.Underline
-                                        )
-                                    }
-                                }
+                                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
                             }
-
-                            Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
                         }
                     }
                 }
@@ -369,6 +384,8 @@ private fun formatCountdown(ms: Long): String {
     return String.format("%02d:%02d:%02d", hours, minutes, seconds)
 }
 
+@PreviewScreenSizes
+@PreviewFontScale
 @Preview(showBackground = true)
 @Composable
 fun BlockScreenPreview() {

@@ -1,5 +1,6 @@
 package com.heymahesh.timelock.ui.chooseapp
 
+import android.annotation.SuppressLint
 import android.content.Context
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,6 +49,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewFontScale
+import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -55,6 +60,7 @@ import com.heymahesh.timelock.ui.components.TimeLockBadge
 import com.heymahesh.timelock.ui.theme.TimeLockTheme
 import com.heymahesh.timelock.util.AppIconCache
 
+@SuppressLint("UnusedBoxWithConstraintsScope")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChooseAppScreen(
@@ -64,11 +70,33 @@ fun ChooseAppScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
-    var isSelectingApp by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.loadInstalledApps(context)
     }
+
+    ChooseAppContent(
+        uiState = uiState,
+        context = context,
+        onBackClick = onBackClick,
+        onAppSelected = onAppSelected,
+        onSearchQueryChanged = { viewModel.onSearchQueryChanged(it) },
+        onToggleShowSystemApps = { viewModel.onToggleShowSystemApps(it) }
+    )
+}
+
+@SuppressLint("UnusedBoxWithConstraintsScope")
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ChooseAppContent(
+    uiState: ChooseAppUiState,
+    context: Context = LocalContext.current,
+    onBackClick: () -> Unit = {},
+    onAppSelected: (String) -> Unit = {},
+    onSearchQueryChanged: (String) -> Unit = {},
+    onToggleShowSystemApps: (Boolean) -> Unit = {}
+) {
+    var isSelectingApp by remember { mutableStateOf(false) }
 
     Scaffold(
         topBar = {
@@ -89,6 +117,7 @@ fun ChooseAppScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
+                .imePadding()
                 .padding(horizontal = TimeLockTheme.spacing.pageMargin),
             maxWidth = 840.dp
         ) {
@@ -98,13 +127,13 @@ fun ChooseAppScreen(
                 // Search Input with Clear Button
                 OutlinedTextField(
                     value = uiState.searchQuery,
-                    onValueChange = { viewModel.onSearchQueryChanged(it) },
+                    onValueChange = onSearchQueryChanged,
                     modifier = Modifier.fillMaxWidth(),
                     placeholder = { Text("Search apps...") },
                     leadingIcon = { Icon(imageVector = Icons.Default.Search, contentDescription = null) },
                     trailingIcon = {
                         if (uiState.searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { viewModel.onSearchQueryChanged("") }) {
+                            IconButton(onClick = { onSearchQueryChanged("") }) {
                                 Icon(imageVector = Icons.Default.Close, contentDescription = "Clear search")
                             }
                         }
@@ -128,7 +157,7 @@ fun ChooseAppScreen(
                     )
                     Switch(
                         checked = uiState.showSystemApps,
-                        onCheckedChange = { viewModel.onToggleShowSystemApps(it) }
+                        onCheckedChange = onToggleShowSystemApps
                     )
                 }
 
@@ -278,5 +307,23 @@ fun AppItemRow(
                 contentColor = TimeLockTheme.statusColors.onStatusPausedContainer
             )
         }
+    }
+}
+
+@PreviewScreenSizes
+@PreviewFontScale
+@Preview(showBackground = true)
+@Composable
+fun ChooseAppScreenPreview() {
+    TimeLockTheme {
+        ChooseAppContent(
+            uiState = ChooseAppUiState(
+                isLoading = false,
+                apps = listOf(
+                    InstalledAppItem("com.instagram.android", "Instagram", isSystemApp = false, hasLimitSet = false),
+                    InstalledAppItem("com.google.android.youtube", "YouTube", isSystemApp = false, hasLimitSet = true)
+                )
+            )
+        )
     }
 }

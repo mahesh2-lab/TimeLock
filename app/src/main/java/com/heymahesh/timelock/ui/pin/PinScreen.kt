@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Backspace
@@ -34,6 +36,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewFontScale
+import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -60,6 +65,24 @@ fun PinScreen(
         }
     }
 
+    PinContent(
+        uiState = uiState,
+        mode = mode,
+        onBackClick = onBackClick,
+        onDigitPress = { viewModel.onDigitPress(it, mode) },
+        onDeletePress = { viewModel.onDeletePress() }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PinContent(
+    uiState: PinUiState,
+    mode: String = "verify",
+    onBackClick: () -> Unit = {},
+    onDigitPress: (String) -> Unit = {},
+    onDeletePress: () -> Unit = {}
+) {
     Scaffold(
         topBar = {
             TopAppBar(
@@ -87,12 +110,17 @@ fun PinScreen(
                     .padding(TimeLockTheme.spacing.pageMargin),
                 maxWidth = 720.dp
             ) {
-                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                BoxWithConstraints(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                ) {
                     val isShort = maxHeight < 560.dp
+                    val currentMaxHeight = maxHeight
 
                     if (isShort) {
                         Row(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
@@ -110,24 +138,25 @@ fun PinScreen(
                                 verticalArrangement = Arrangement.Center
                             ) {
                                 PinKeypad(
-                                    keySize = 56.dp,
-                                    onDigitPress = { viewModel.onDigitPress(it, mode) },
-                                    onDeletePress = { viewModel.onDeletePress() }
+                                    keySize = (currentMaxHeight / 5).coerceIn(40.dp, 56.dp),
+                                    onDigitPress = { onDigitPress(it) },
+                                    onDeletePress = { onDeletePress() }
                                 )
                             }
                         }
                     } else {
                         Column(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.SpaceBetween
                         ) {
                             Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
                             PinTitleAndDots(uiState = uiState)
+                            Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterXl))
                             PinKeypad(
-                                keySize = 72.dp,
-                                onDigitPress = { viewModel.onDigitPress(it, mode) },
-                                onDeletePress = { viewModel.onDeletePress() }
+                                keySize = (currentMaxHeight / 8).coerceIn(48.dp, 68.dp),
+                                onDigitPress = { onDigitPress(it) },
+                                onDeletePress = { onDeletePress() }
                             )
                             Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
                         }
@@ -232,5 +261,20 @@ private fun PinKeypad(
                 }
             }
         }
+    }
+}
+
+@PreviewScreenSizes
+@PreviewFontScale
+@Preview(showBackground = true)
+@Composable
+fun PinScreenPreview() {
+    TimeLockTheme {
+        PinContent(
+            uiState = PinUiState(
+                title = "Enter PIN to unlock",
+                pinDigits = "12"
+            )
+        )
     }
 }

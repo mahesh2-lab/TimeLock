@@ -1,10 +1,6 @@
 package com.heymahesh.timelock.ui.onboarding
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -50,12 +47,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewFontScale
+import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
 import com.heymahesh.timelock.TimeLockApplication
 import com.heymahesh.timelock.data.preferences.MessageTone
@@ -79,16 +78,33 @@ fun OnboardingScreen(
     val settingsRepo = TimeLockApplication.instance.settingsRepository
     val personalizationDataStore = TimeLockApplication.instance.personalizationDataStore
     val currentPersonalization by personalizationDataStore.personalizationFlow.collectAsState(initial = Personalization())
+    val coroutineScope = rememberCoroutineScope()
 
+    OnboardingContent(
+        initialPersonalization = currentPersonalization,
+        onSavePersonalization = { updated ->
+            coroutineScope.launch {
+                personalizationDataStore.updatePersonalization(updated)
+                settingsRepo.setOnboardingDone(true)
+                onFinishOnboarding()
+            }
+        }
+    )
+}
+
+@Composable
+fun OnboardingContent(
+    initialPersonalization: Personalization = Personalization(),
+    onSavePersonalization: (Personalization) -> Unit = {}
+) {
     val coroutineScope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
 
-    // State for personalization
-    var userNameInput by remember(currentPersonalization.userName) {
-        mutableStateOf(currentPersonalization.userName)
+    var userNameInput by remember(initialPersonalization.userName) {
+        mutableStateOf(initialPersonalization.userName)
     }
-    var selectedTone by remember(currentPersonalization.messageTone) {
-        mutableStateOf(currentPersonalization.messageTone)
+    var selectedTone by remember(initialPersonalization.messageTone) {
+        mutableStateOf(initialPersonalization.messageTone)
     }
 
     val featurePages = remember {
@@ -111,7 +127,6 @@ fun OnboardingScreen(
         )
     }
 
-    // Total steps: feature pages + 1 personalization step
     val totalPages = featurePages.size + 1
     val pagerState = rememberPagerState(pageCount = { totalPages })
     val isPersonalizationPage = pagerState.currentPage == totalPages - 1
@@ -121,7 +136,9 @@ fun OnboardingScreen(
         color = MaterialTheme.colorScheme.background
     ) {
         MaxContentWidthContainer(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding(),
             maxWidth = 640.dp
         ) {
             Column(
@@ -183,6 +200,7 @@ fun OnboardingScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
                                 .padding(horizontal = TimeLockTheme.spacing.gutterLg),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
@@ -204,7 +222,7 @@ fun OnboardingScreen(
                                 )
                             }
 
-                            Spacer(modifier = Modifier.height(32.dp))
+                            Spacer(modifier = Modifier.height(28.dp))
 
                             Text(
                                 text = page.title,
@@ -342,7 +360,7 @@ fun OnboardingScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 16.dp),
+                        .padding(vertical = 12.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -367,14 +385,11 @@ fun OnboardingScreen(
                     onClick = {
                         coroutineScope.launch {
                             if (isPersonalizationPage) {
-                                // Save personalization input
-                                val updated = currentPersonalization.copy(
+                                val updated = initialPersonalization.copy(
                                     userName = userNameInput.trim(),
                                     messageTone = selectedTone
                                 )
-                                personalizationDataStore.updatePersonalization(updated)
-                                settingsRepo.setOnboardingDone(true)
-                                onFinishOnboarding()
+                                onSavePersonalization(updated)
                             } else {
                                 pagerState.animateScrollToPage(pagerState.currentPage + 1)
                             }
@@ -384,5 +399,15 @@ fun OnboardingScreen(
                 )
             }
         }
+    }
+}
+
+@PreviewScreenSizes
+@PreviewFontScale
+@Preview(showBackground = true)
+@Composable
+fun OnboardingScreenPreview() {
+    TimeLockTheme {
+        OnboardingContent()
     }
 }

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -57,6 +58,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewFontScale
+import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
@@ -79,8 +83,6 @@ fun SetLimitScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
-    val appIcon = remember(packageName) { getAppIcon(context, packageName) }
-    var showDeleteConfirm by remember { mutableStateOf(false) }
 
     LaunchedEffect(packageName) {
         viewModel.initForPackage(packageName, context)
@@ -92,6 +94,39 @@ fun SetLimitScreen(
         }
     }
 
+    SetLimitContent(
+        uiState = uiState,
+        packageName = packageName,
+        context = context,
+        onBackClick = onBackClick,
+        onSaveClick = { viewModel.saveLimit() },
+        onDeleteLimit = { viewModel.deleteLimit() },
+        onAddHours = { viewModel.addHours(it) },
+        onAddMinutes = { viewModel.addMinutes(it) },
+        onSetPreset = { viewModel.setPreset(it) },
+        onToggleDay = { viewModel.toggleDay(it) },
+        onToggleWarnEnabled = { viewModel.toggleWarnEnabled(it) }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SetLimitContent(
+    uiState: SetLimitUiState,
+    packageName: String,
+    context: Context = LocalContext.current,
+    onBackClick: () -> Unit = {},
+    onSaveClick: () -> Unit = {},
+    onDeleteLimit: () -> Unit = {},
+    onAddHours: (Int) -> Unit = {},
+    onAddMinutes: (Int) -> Unit = {},
+    onSetPreset: (Int) -> Unit = {},
+    onToggleDay: (DayOfWeek) -> Unit = {},
+    onToggleWarnEnabled: (Boolean) -> Unit = {}
+) {
+    val appIcon = remember(packageName) { getAppIcon(context, packageName) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+
     if (showDeleteConfirm) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
@@ -100,7 +135,7 @@ fun SetLimitScreen(
             confirmButton = {
                 TextButton(onClick = {
                     showDeleteConfirm = false
-                    viewModel.deleteLimit()
+                    onDeleteLimit()
                 }) {
                     Text("Remove", color = TimeLockTheme.statusColors.statusBlocked)
                 }
@@ -129,7 +164,7 @@ fun SetLimitScreen(
                 },
                 actions = {
                     Button(
-                        onClick = { viewModel.saveLimit() },
+                        onClick = onSaveClick,
                         enabled = !uiState.isBlockedInStrictMode && !uiState.isLoading,
                         colors = ButtonDefaults.buttonColors(
                             containerColor = TimeLockTheme.statusColors.statusActive,
@@ -154,6 +189,7 @@ fun SetLimitScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
+                .imePadding()
                 .padding(TimeLockTheme.spacing.pageMargin),
             maxWidth = 720.dp
         ) {
@@ -276,14 +312,14 @@ fun SetLimitScreen(
                             TimePickerColumn(
                                 label = "Hours",
                                 value = uiState.hours,
-                                onIncrement = { viewModel.addHours(1) },
-                                onDecrement = { viewModel.addHours(-1) },
+                                onIncrement = { onAddHours(1) },
+                                onDecrement = { onAddHours(-1) },
                                 enabled = !uiState.isBlockedInStrictMode
                             )
 
                             Text(
                                 text = ":",
-                                fontSize = 44.sp,
+                                fontSize = 36.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = TimeLockTheme.statusColors.statusActive,
                                 modifier = Modifier.padding(bottom = 12.dp)
@@ -292,8 +328,8 @@ fun SetLimitScreen(
                             TimePickerColumn(
                                 label = "Minutes",
                                 value = uiState.minutes,
-                                onIncrement = { viewModel.addMinutes(1) },
-                                onDecrement = { viewModel.addMinutes(-1) },
+                                onIncrement = { onAddMinutes(1) },
+                                onDecrement = { onAddMinutes(-1) },
                                 enabled = !uiState.isBlockedInStrictMode
                             )
                         }
@@ -320,7 +356,7 @@ fun SetLimitScreen(
                             val isSelected = (uiState.hours * 60 + uiState.minutes) == presetMin
                             FilterChip(
                                 selected = isSelected,
-                                onClick = { if (!uiState.isBlockedInStrictMode) viewModel.setPreset(presetMin) },
+                                onClick = { if (!uiState.isBlockedInStrictMode) onSetPreset(presetMin) },
                                 label = {
                                     Text(
                                         text = if (presetMin >= 60) "${presetMin / 60}h" else "${presetMin}m",
@@ -349,8 +385,10 @@ fun SetLimitScreen(
                     Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
 
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         val days = listOf(
                             DayOfWeek.MONDAY to "M",
@@ -374,7 +412,7 @@ fun SetLimitScreen(
                                     .size(44.dp)
                                     .clip(CircleShape)
                                     .background(bg)
-                                    .clickable { viewModel.toggleDay(day) },
+                                    .clickable { onToggleDay(day) },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
@@ -415,7 +453,7 @@ fun SetLimitScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 TimeLockToggle(
                                     checked = uiState.warnEnabled,
-                                    onCheckedChange = { viewModel.toggleWarnEnabled(it) },
+                                    onCheckedChange = onToggleWarnEnabled,
                                     title = "Warn me before time is up",
                                     description = "Get notifications at 5 minutes and 1 minute remaining."
                                 )
@@ -483,7 +521,7 @@ fun TimePickerColumn(
             onClick = onIncrement,
             enabled = enabled,
             modifier = Modifier
-                .size(48.dp)
+                .size(44.dp)
                 .clip(CircleShape)
                 .background(TimeLockTheme.statusColors.statusActiveContainer)
         ) {
@@ -498,8 +536,9 @@ fun TimePickerColumn(
 
         Text(
             text = String.format(Locale.getDefault(), "%02d", value),
-            fontSize = 48.sp,
+            fontSize = 38.sp,
             fontWeight = FontWeight.Bold,
+            maxLines = 1,
             color = MaterialTheme.colorScheme.onSurface
         )
 
@@ -509,7 +548,7 @@ fun TimePickerColumn(
             onClick = onDecrement,
             enabled = enabled,
             modifier = Modifier
-                .size(48.dp)
+                .size(44.dp)
                 .clip(CircleShape)
                 .background(TimeLockTheme.statusColors.statusPausedContainer)
         ) {
@@ -527,5 +566,24 @@ private fun getAppIcon(context: Context, packageName: String): Drawable? {
         context.packageManager.getApplicationIcon(packageName)
     } catch (_: PackageManager.NameNotFoundException) {
         null
+    }
+}
+
+@PreviewScreenSizes
+@PreviewFontScale
+@Preview(showBackground = true)
+@Composable
+fun SetLimitScreenPreview() {
+    TimeLockTheme {
+        SetLimitContent(
+            uiState = SetLimitUiState(
+                appName = "Instagram",
+                packageName = "com.instagram.android",
+                hours = 0,
+                minutes = 30,
+                isLoading = false
+            ),
+            packageName = "com.instagram.android"
+        )
     }
 }

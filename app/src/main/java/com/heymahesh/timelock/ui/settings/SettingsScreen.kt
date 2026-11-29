@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -32,6 +33,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewFontScale
+import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -39,6 +43,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.heymahesh.timelock.data.preferences.AppTheme
 import com.heymahesh.timelock.data.preferences.MessageTone
+import com.heymahesh.timelock.data.preferences.Personalization
+import com.heymahesh.timelock.data.preferences.Settings
 import com.heymahesh.timelock.ui.components.MaxContentWidthContainer
 import com.heymahesh.timelock.ui.components.TimeLockCard
 import com.heymahesh.timelock.ui.components.TimeLockToggle
@@ -80,6 +86,35 @@ fun SettingsScreen(
         }
     }
 
+    SettingsContent(
+        settings = settings,
+        personalization = personalization,
+        allRequiredGranted = allRequiredGranted,
+        onOpenPermissionsScreen = onOpenPermissionsScreen,
+        onUpdateUserName = { viewModel.updateUserName(it) },
+        onUpdateFriendDetails = { name, phone -> viewModel.updateFriendDetails(name, phone) },
+        onUpdateMessageTone = { viewModel.updateMessageTone(it) },
+        onToggleStrictMode = { viewModel.toggleStrictMode(it) },
+        onToggleWarn5min = { viewModel.toggleWarn5min(it) },
+        onToggleWarn1min = { viewModel.toggleWarn1min(it) },
+        onUpdateTheme = { viewModel.updateTheme(it) }
+    )
+}
+
+@Composable
+fun SettingsContent(
+    settings: Settings = Settings(),
+    personalization: Personalization = Personalization(),
+    allRequiredGranted: Boolean = true,
+    onOpenPermissionsScreen: () -> Unit = {},
+    onUpdateUserName: (String) -> Unit = {},
+    onUpdateFriendDetails: (String, String) -> Unit = { _, _ -> },
+    onUpdateMessageTone: (MessageTone) -> Unit = {},
+    onToggleStrictMode: (Boolean) -> Unit = {},
+    onToggleWarn5min: (Boolean) -> Unit = {},
+    onToggleWarn1min: (Boolean) -> Unit = {},
+    onUpdateTheme: (AppTheme) -> Unit = {}
+) {
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
@@ -87,6 +122,7 @@ fun SettingsScreen(
         MaxContentWidthContainer(
             modifier = Modifier
                 .fillMaxSize()
+                .imePadding()
                 .padding(TimeLockTheme.spacing.pageMargin)
                 .verticalScroll(rememberScrollState()),
             maxWidth = 720.dp
@@ -124,7 +160,7 @@ fun SettingsScreen(
                         ) {
                             OutlinedTextField(
                                 value = personalization.userName,
-                                onValueChange = { viewModel.updateUserName(it) },
+                                onValueChange = onUpdateUserName,
                                 label = { Text("Your name") },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
@@ -133,7 +169,7 @@ fun SettingsScreen(
 
                             OutlinedTextField(
                                 value = personalization.friendName,
-                                onValueChange = { viewModel.updateFriendDetails(it, personalization.friendPhone) },
+                                onValueChange = { onUpdateFriendDetails(it, personalization.friendPhone) },
                                 label = { Text("Friend's name (for call button & alerts)") },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
@@ -142,7 +178,7 @@ fun SettingsScreen(
 
                             OutlinedTextField(
                                 value = personalization.friendPhone,
-                                onValueChange = { viewModel.updateFriendDetails(personalization.friendName, it) },
+                                onValueChange = { onUpdateFriendDetails(personalization.friendName, it) },
                                 label = { Text("Friend's phone number (optional)") },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
@@ -167,7 +203,7 @@ fun SettingsScreen(
                                     val isSelected = personalization.messageTone == tone
                                     FilterChip(
                                         selected = isSelected,
-                                        onClick = { viewModel.updateMessageTone(tone) },
+                                        onClick = { onUpdateMessageTone(tone) },
                                         label = { Text(text = label, style = TimeLockTheme.typography.labelLg) },
                                         shape = TimeLockTheme.shapes.full,
                                         colors = FilterChipDefaults.filterChipColors(
@@ -199,7 +235,7 @@ fun SettingsScreen(
                     Column {
                         TimeLockToggle(
                             checked = settings.strictMode,
-                            onCheckedChange = { viewModel.toggleStrictMode(it) },
+                            onCheckedChange = onToggleStrictMode,
                             title = "Strict mode",
                             description = "Limits cannot be raised, paused, or deleted after reached."
                         )
@@ -224,7 +260,7 @@ fun SettingsScreen(
                     Column {
                         TimeLockToggle(
                             checked = settings.warn5min,
-                            onCheckedChange = { viewModel.toggleWarn5min(it) },
+                            onCheckedChange = onToggleWarn5min,
                             title = "5 minutes remaining alert",
                             description = "Receive a heads-up notification when 5 minutes remain."
                         )
@@ -233,7 +269,7 @@ fun SettingsScreen(
 
                         TimeLockToggle(
                             checked = settings.warn1min,
-                            onCheckedChange = { viewModel.toggleWarn1min(it) },
+                            onCheckedChange = onToggleWarn1min,
                             title = "1 minute remaining banner",
                             description = "Show a top banner when 1 minute remains."
                         )
@@ -266,7 +302,7 @@ fun SettingsScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clip(TimeLockTheme.shapes.sm)
-                                    .clickable { viewModel.updateTheme(theme) }
+                                    .clickable { onUpdateTheme(theme) }
                                     .padding(vertical = TimeLockTheme.spacing.gutterSm, horizontal = TimeLockTheme.spacing.gutterXs),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -279,7 +315,7 @@ fun SettingsScreen(
                                 Spacer(modifier = Modifier.width(TimeLockTheme.spacing.gutterLg))
                                 RadioButton(
                                     selected = settings.theme == theme,
-                                    onClick = { viewModel.updateTheme(theme) },
+                                    onClick = { onUpdateTheme(theme) },
                                     colors = RadioButtonDefaults.colors(
                                         selectedColor = TimeLockTheme.statusColors.statusActive,
                                         unselectedColor = TimeLockTheme.statusColors.statusPaused
@@ -339,5 +375,15 @@ fun SettingsScreen(
                 }
             }
         }
+    }
+}
+
+@PreviewScreenSizes
+@PreviewFontScale
+@Preview(showBackground = true)
+@Composable
+fun SettingsScreenPreview() {
+    TimeLockTheme {
+        SettingsContent()
     }
 }

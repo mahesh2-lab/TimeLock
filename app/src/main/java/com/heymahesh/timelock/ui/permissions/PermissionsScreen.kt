@@ -33,9 +33,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewFontScale
+import androidx.compose.ui.tooling.preview.PreviewScreenSizes
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.heymahesh.timelock.ui.components.MaxContentWidthContainer
 import com.heymahesh.timelock.ui.components.TimeLockCard
 import com.heymahesh.timelock.ui.components.TimeLockPrimaryButton
 import com.heymahesh.timelock.ui.theme.TimeLockTheme
@@ -134,13 +139,33 @@ fun PermissionsScreen(
         )
     )
 
+    PermissionsContent(
+        permissionItems = permissionItems,
+        showAccessibilityExplainer = showAccessibilityExplainer,
+        onDismissExplainer = { showAccessibilityExplainer = false },
+        onConfirmExplainer = {
+            showAccessibilityExplainer = false
+            PermissionsUtil.openAccessibilitySettings(context)
+        },
+        onContinue = onContinue
+    )
+}
+
+@Composable
+fun PermissionsContent(
+    permissionItems: List<PermissionItem>,
+    showAccessibilityExplainer: Boolean = false,
+    onDismissExplainer: () -> Unit = {},
+    onConfirmExplainer: () -> Unit = {},
+    onContinue: () -> Unit = {}
+) {
     val requiredCount = permissionItems.count { it.isRequired }
     val requiredGrantedCount = permissionItems.count { it.isRequired && it.isGranted }
     val allRequiredGranted = requiredGrantedCount == requiredCount
 
     if (showAccessibilityExplainer) {
         AlertDialog(
-            onDismissRequest = { showAccessibilityExplainer = false },
+            onDismissRequest = onDismissExplainer,
             icon = { Icon(imageVector = Icons.Default.AccessibilityNew, contentDescription = null) },
             title = { Text(text = "Accessibility Service Notice", style = TimeLockTheme.typography.titleLg) },
             text = {
@@ -150,15 +175,12 @@ fun PermissionsScreen(
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    showAccessibilityExplainer = false
-                    PermissionsUtil.openAccessibilitySettings(context)
-                }) {
+                TextButton(onClick = onConfirmExplainer) {
                     Text("Grant", style = TimeLockTheme.typography.labelLg)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showAccessibilityExplainer = false }) {
+                TextButton(onClick = onDismissExplainer) {
                     Text("Cancel", style = TimeLockTheme.typography.labelLg)
                 }
             }
@@ -169,89 +191,109 @@ fun PermissionsScreen(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
-        Column(
+        MaxContentWidthContainer(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(TimeLockTheme.spacing.pageMargin)
+                .padding(TimeLockTheme.spacing.pageMargin),
+            maxWidth = 720.dp
         ) {
-            Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
-
-            Text(
-                text = "Permissions setup",
-                style = TimeLockTheme.typography.headlineLgMobile,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-
-            Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterXs))
-
-            Text(
-                text = "$requiredGrantedCount of $requiredCount required granted",
-                style = TimeLockTheme.typography.titleMd,
-                color = if (allRequiredGranted) TimeLockTheme.statusColors.statusActive else TimeLockTheme.statusColors.statusWarning
-            )
-
-            Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
-
-            LazyColumn(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(TimeLockTheme.spacing.gutterMd)
+            Column(
+                modifier = Modifier.fillMaxSize()
             ) {
-                items(permissionItems) { item ->
-                    TimeLockCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        containerColor = if (item.isGranted) TimeLockTheme.statusColors.statusActiveContainer else MaterialTheme.colorScheme.surfaceContainerLow
-                    ) {
-                        Row(
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
+
+                Text(
+                    text = "Permissions setup",
+                    style = TimeLockTheme.typography.headlineLgMobile,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterXs))
+
+                Text(
+                    text = "$requiredGrantedCount of $requiredCount required granted",
+                    style = TimeLockTheme.typography.titleMd,
+                    color = if (allRequiredGranted) TimeLockTheme.statusColors.statusActive else TimeLockTheme.statusColors.statusWarning
+                )
+
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
+
+                LazyColumn(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(TimeLockTheme.spacing.gutterMd)
+                ) {
+                    items(permissionItems, key = { it.id }) { item ->
+                        TimeLockCard(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
+                            containerColor = if (item.isGranted) TimeLockTheme.statusColors.statusActiveContainer else MaterialTheme.colorScheme.surfaceContainerLow
                         ) {
-                            Icon(
-                                imageVector = item.icon,
-                                contentDescription = item.title,
-                                tint = if (item.isGranted) TimeLockTheme.statusColors.onStatusActiveContainer else MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(end = TimeLockTheme.spacing.gutterMd)
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = item.title + if (item.isRequired) "" else " (Optional)",
-                                    style = TimeLockTheme.typography.titleMd,
-                                    color = if (item.isGranted) TimeLockTheme.statusColors.onStatusActiveContainer else MaterialTheme.colorScheme.onSurface
-                                )
-                                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterXs))
-                                Text(
-                                    text = item.reason,
-                                    style = TimeLockTheme.typography.bodyMd,
-                                    color = if (item.isGranted) TimeLockTheme.statusColors.onStatusActiveContainer else TimeLockTheme.statusColors.statusPaused
-                                )
-                            }
-                            if (item.isGranted) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Icon(
-                                    imageVector = Icons.Default.CheckCircle,
-                                    contentDescription = "Granted",
-                                    tint = TimeLockTheme.statusColors.statusActive
+                                    imageVector = item.icon,
+                                    contentDescription = item.title,
+                                    tint = if (item.isGranted) TimeLockTheme.statusColors.onStatusActiveContainer else MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.padding(end = TimeLockTheme.spacing.gutterMd)
                                 )
-                            } else {
-                                TextButton(onClick = item.onGrant) {
+                                Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Grant",
-                                        style = TimeLockTheme.typography.labelLg,
-                                        color = TimeLockTheme.statusColors.statusActive
+                                        text = item.title + if (item.isRequired) "" else " (Optional)",
+                                        style = TimeLockTheme.typography.titleMd,
+                                        color = if (item.isGranted) TimeLockTheme.statusColors.onStatusActiveContainer else MaterialTheme.colorScheme.onSurface
                                     )
+                                    Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterXs))
+                                    Text(
+                                        text = item.reason,
+                                        style = TimeLockTheme.typography.bodyMd,
+                                        color = if (item.isGranted) TimeLockTheme.statusColors.onStatusActiveContainer else TimeLockTheme.statusColors.statusPaused
+                                    )
+                                }
+                                if (item.isGranted) {
+                                    Icon(
+                                        imageVector = Icons.Default.CheckCircle,
+                                        contentDescription = "Granted",
+                                        tint = TimeLockTheme.statusColors.statusActive
+                                    )
+                                } else {
+                                    TextButton(onClick = item.onGrant) {
+                                        Text(
+                                            text = "Grant",
+                                            style = TimeLockTheme.typography.labelLg,
+                                            color = TimeLockTheme.statusColors.statusActive
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
                 }
+
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterMd))
+
+                TimeLockPrimaryButton(
+                    text = "Continue",
+                    onClick = onContinue,
+                    enabled = allRequiredGranted,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
-
-            Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterMd))
-
-            TimeLockPrimaryButton(
-                text = "Continue",
-                onClick = onContinue,
-                enabled = allRequiredGranted,
-                modifier = Modifier.fillMaxWidth()
-            )
         }
+    }
+}
+
+@PreviewScreenSizes
+@PreviewFontScale
+@Preview(showBackground = true)
+@Composable
+fun PermissionsScreenPreview() {
+    TimeLockTheme {
+        PermissionsContent(
+            permissionItems = listOf(
+                PermissionItem("1", Icons.Default.AccessibilityNew, "Accessibility service", "Detects open apps.", true, true, {}),
+                PermissionItem("2", Icons.Default.Layers, "Display over other apps", "Shows block screen.", true, false, {})
+            )
+        )
     }
 }

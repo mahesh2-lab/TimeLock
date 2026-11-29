@@ -82,7 +82,11 @@ fun TimeLockNavHost(
                     }
                 }
             ) { paddingValues ->
-                Box(modifier = Modifier.padding(paddingValues)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues)
+                ) {
                     NavHostContent(navController = navController, startDestination = startDestination)
                 }
             }

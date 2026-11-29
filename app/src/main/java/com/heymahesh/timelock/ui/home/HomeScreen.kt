@@ -29,7 +29,9 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.HourglassDisabled
@@ -56,9 +58,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.tooling.preview.PreviewFontScale
+import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.heymahesh.timelock.domain.model.AppLimit
 import com.heymahesh.timelock.ui.block.BlockActivity
 import com.heymahesh.timelock.ui.components.MaxContentWidthContainer
 import com.heymahesh.timelock.ui.components.TimeLockBadge
@@ -77,6 +83,25 @@ fun HomeScreen(
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
 
+    HomeContent(
+        uiState = uiState,
+        context = context,
+        onAddAppLimit = onAddAppLimit,
+        onEditAppLimit = onEditAppLimit,
+        onToggleLimitEnabled = { limit, enabled -> viewModel.toggleLimitEnabled(limit, enabled) },
+        onDeleteLimit = { pkg -> viewModel.deleteLimit(pkg) }
+    )
+}
+
+@Composable
+fun HomeContent(
+    uiState: HomeUiState,
+    context: Context = LocalContext.current,
+    onAddAppLimit: () -> Unit = {},
+    onEditAppLimit: (String) -> Unit = {},
+    onToggleLimitEnabled: (AppLimit, Boolean) -> Unit = { _, _ -> },
+    onDeleteLimit: (String) -> Unit = {}
+) {
     Scaffold(
         floatingActionButton = {
             FloatingActionButton(
@@ -159,7 +184,8 @@ fun HomeScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .weight(1f),
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState()),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
@@ -202,8 +228,8 @@ fun HomeScreen(
                                         context = context,
                                         isStrictMode = uiState.isStrictMode,
                                         onCardClick = { onEditAppLimit(item.limit.packageName) },
-                                        onToggleEnabled = { enabled -> viewModel.toggleLimitEnabled(item.limit, enabled) },
-                                        onDelete = { viewModel.deleteLimit(item.limit.packageName) }
+                                        onToggleEnabled = { enabled -> onToggleLimitEnabled(item.limit, enabled) },
+                                        onDelete = { onDeleteLimit(item.limit.packageName) }
                                     )
                                 }
                             }
@@ -217,8 +243,8 @@ fun HomeScreen(
                                         context = context,
                                         isStrictMode = uiState.isStrictMode,
                                         onCardClick = { onEditAppLimit(item.limit.packageName) },
-                                        onToggleEnabled = { enabled -> viewModel.toggleLimitEnabled(item.limit, enabled) },
-                                        onDelete = { viewModel.deleteLimit(item.limit.packageName) }
+                                        onToggleEnabled = { enabled -> onToggleLimitEnabled(item.limit, enabled) },
+                                        onDelete = { onDeleteLimit(item.limit.packageName) }
                                     )
                                 }
                             }
@@ -436,4 +462,28 @@ private fun formatMin(min: Int): String {
     val h = min / 60
     val m = min % 60
     return if (h > 0) "${h}h ${m}m" else "${m}m"
+}
+
+@PreviewScreenSizes
+@PreviewFontScale
+@Preview(showBackground = true)
+@Composable
+fun HomeScreenPreview() {
+    TimeLockTheme {
+        HomeContent(
+            uiState = HomeUiState(
+                greetingText = "Good afternoon!",
+                limitedAppCount = 3,
+                timeSavedMs = 45 * 60 * 1000L,
+                isLoading = false,
+                items = listOf(
+                    AppLimitCardItem(
+                        limit = AppLimit(packageName = "com.instagram.android", appName = "Instagram", dailyLimitMin = 30),
+                        usedMs = 15 * 60 * 1000L,
+                        state = CardState.NORMAL
+                    )
+                )
+            )
+        )
+    }
 }
