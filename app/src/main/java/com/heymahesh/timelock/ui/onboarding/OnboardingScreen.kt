@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -357,24 +358,62 @@ fun OnboardingContent(
                 }
 
                 // Page indicator dots
-                Row(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(vertical = 12.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
+                    contentAlignment = Alignment.Center
                 ) {
-                    repeat(totalPages) { index ->
-                        val isCurrent = pagerState.currentPage == index
+                    val position = (pagerState.currentPage + pagerState.currentPageOffsetFraction)
+                        .coerceIn(0f, (totalPages - 1).toFloat())
+                    val i = position.toInt()
+                    val f = position - i
+
+                    val spacing = 8.dp
+                    val dotSize = 8.dp
+                    val activeDotWidth = 20.dp
+                    val step = dotSize + spacing
+
+                    val baseLeft = (dotSize / 2) - (activeDotWidth / 2)
+                    val baseRight = (dotSize / 2) + (activeDotWidth / 2)
+
+                    val rightProgress = (f * 2f).coerceIn(0f, 1f)
+                    val leftProgress = ((f - 0.5f) * 2f).coerceIn(0f, 1f)
+
+                    val currentLeft = baseLeft + step * i
+                    val nextLeft = baseLeft + step * (i + 1)
+                    val leftEdge = androidx.compose.ui.unit.lerp(currentLeft, nextLeft, leftProgress)
+
+                    val currentRight = baseRight + step * i
+                    val nextRight = baseRight + step * (i + 1)
+                    val rightEdge = androidx.compose.ui.unit.lerp(currentRight, nextRight, rightProgress)
+
+                    val indicatorWidth = rightEdge - leftEdge
+                    val indicatorOffset = leftEdge
+
+                    Box {
+                        // Background dots
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(spacing),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            repeat(totalPages) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(dotSize)
+                                        .clip(CircleShape)
+                                        .background(TimeLockTheme.statusColors.statusPausedContainer)
+                                )
+                            }
+                        }
+
+                        // Active liquid pill
                         Box(
                             modifier = Modifier
-                                .padding(horizontal = 4.dp)
-                                .size(width = if (isCurrent) 20.dp else 8.dp, height = 8.dp)
-                                .clip(RoundedCornerShape(4.dp))
-                                .background(
-                                    if (isCurrent) TimeLockTheme.statusColors.statusActive
-                                    else TimeLockTheme.statusColors.statusPausedContainer
-                                )
+                                .offset(x = indicatorOffset)
+                                .size(width = indicatorWidth, height = dotSize)
+                                .clip(RoundedCornerShape(percent = 50))
+                                .background(TimeLockTheme.statusColors.statusActive)
                         )
                     }
                 }

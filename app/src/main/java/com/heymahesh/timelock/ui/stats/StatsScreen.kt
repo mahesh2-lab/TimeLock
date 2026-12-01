@@ -292,9 +292,9 @@ fun StatsContent(
                 }
 
                 val streakDesc = if (uiState.streakDays > 0) {
-                    "Great job! Stayed under all daily app limits."
+                    "Stayed under all limits."
                 } else {
-                    "App limit reached today! Streak reset. Stay under limit tomorrow to start a new streak."
+                    "Limit reached today. Streak reset."
                 }
 
                 TimeLockCard(
@@ -422,7 +422,7 @@ fun StatsContent(
                         )
                         Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterXs))
                         Text(
-                            text = "Set limits for your apps to view detailed breakdown stats here.",
+                            text = "Set app limits to view stats.",
                             style = TimeLockTheme.typography.bodyMd,
                             color = TimeLockTheme.statusColors.statusPaused
                         )
@@ -582,12 +582,12 @@ private fun AppStatRow(
 
 private fun getEquivalencyMessage(timeSavedMin: Int): String {
     return when {
-        timeSavedMin >= 120 -> "You saved ${formatMin(timeSavedMin)} focus time! That's equal to a full feature movie!"
-        timeSavedMin >= 60 -> "You saved ${formatMin(timeSavedMin)} focus time! That's equal to a full podcast episode!"
-        timeSavedMin >= 30 -> "You saved ${formatMin(timeSavedMin)} focus time! That's equal to a TV show episode!"
-        timeSavedMin >= 10 -> "You saved ${formatMin(timeSavedMin)} focus time! That's equal to a brisk power walk!"
-        timeSavedMin > 0 -> "You saved ${formatMin(timeSavedMin)} focus time today! Every focus minute adds up."
-        else -> "Keep your screen time under control to save focus time today!"
+        timeSavedMin >= 120 -> "${formatMin(timeSavedMin)} saved. Watch a movie!"
+        timeSavedMin >= 60 -> "${formatMin(timeSavedMin)} saved. Listen to a podcast!"
+        timeSavedMin >= 30 -> "${formatMin(timeSavedMin)} saved. Watch a TV show!"
+        timeSavedMin >= 10 -> "${formatMin(timeSavedMin)} saved. Go for a walk!"
+        timeSavedMin > 0 -> "${formatMin(timeSavedMin)} focus time saved!"
+        else -> "Stay under limit to save focus time!"
     }
 }
 

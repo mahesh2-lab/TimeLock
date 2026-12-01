@@ -23,58 +23,58 @@ data class TimeLockTypography(
     ),
     val displayLgMobile: TextStyle = TextStyle(
         fontFamily = RedHatTextFamily,
-        fontSize = 32.sp,
+        fontSize = 28.sp,
         fontWeight = FontWeight.Bold,
-        lineHeight = 38.sp,
+        lineHeight = 34.sp,
         letterSpacing = (-0.5).sp
     ),
     val headlineLg: TextStyle = TextStyle(
         fontFamily = RedHatTextFamily,
-        fontSize = 34.sp,
+        fontSize = 30.sp,
         fontWeight = FontWeight.Bold,
-        lineHeight = 40.sp,
+        lineHeight = 36.sp,
         letterSpacing = (-0.25).sp
     ),
     val headlineLgMobile: TextStyle = TextStyle(
         fontFamily = RedHatTextFamily,
-        fontSize = 28.sp,
+        fontSize = 24.sp,
         fontWeight = FontWeight.Bold,
-        lineHeight = 34.sp,
+        lineHeight = 30.sp,
         letterSpacing = (-0.25).sp
     ),
     val headlineMd: TextStyle = TextStyle(
         fontFamily = RedHatTextFamily,
-        fontSize = 22.sp,
+        fontSize = 20.sp,
         fontWeight = FontWeight.SemiBold,
-        lineHeight = 28.sp,
+        lineHeight = 26.sp,
         letterSpacing = 0.sp
     ),
     val titleLg: TextStyle = TextStyle(
         fontFamily = RedHatTextFamily,
-        fontSize = 18.sp,
-        fontWeight = FontWeight.SemiBold,
-        lineHeight = 24.sp,
-        letterSpacing = 0.sp
-    ),
-    val titleMd: TextStyle = TextStyle(
-        fontFamily = InstrumentSansFamily,
-        fontSize = 16.sp,
+        fontSize = 17.sp,
         fontWeight = FontWeight.SemiBold,
         lineHeight = 22.sp,
         letterSpacing = 0.sp
     ),
+    val titleMd: TextStyle = TextStyle(
+        fontFamily = InstrumentSansFamily,
+        fontSize = 15.sp,
+        fontWeight = FontWeight.SemiBold,
+        lineHeight = 20.sp,
+        letterSpacing = 0.sp
+    ),
     val bodyLg: TextStyle = TextStyle(
         fontFamily = InstrumentSansFamily,
-        fontSize = 16.sp,
+        fontSize = 15.sp,
         fontWeight = FontWeight.Normal,
-        lineHeight = 24.sp,
+        lineHeight = 22.sp,
         letterSpacing = 0.sp
     ),
     val bodyMd: TextStyle = TextStyle(
         fontFamily = InstrumentSansFamily,
-        fontSize = 14.sp,
+        fontSize = 13.sp,
         fontWeight = FontWeight.Normal,
-        lineHeight = 20.sp,
+        lineHeight = 18.sp,
         letterSpacing = 0.sp
     ),
     val labelLg: TextStyle = TextStyle(

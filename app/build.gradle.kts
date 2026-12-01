@@ -20,10 +20,10 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = file(System.getenv("KEYSTORE_FILE"))
-            storePassword = System.getenv("KEYSTORE_PASSWORD")
-            keyAlias = System.getenv("KEY_ALIAS")
-            keyPassword = System.getenv("KEY_PASSWORD")
+            storeFile = file(System.getenv("KEYSTORE_FILE") ?: "timelock_release.jks")
+            storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "TimeLockRelease2026"
+            keyAlias = System.getenv("KEY_ALIAS") ?: "timelock_key"
+            keyPassword = System.getenv("KEY_PASSWORD") ?: "TimeLockRelease2026"
             enableV1Signing = true
             enableV2Signing = true
             enableV3Signing = true
@@ -32,6 +32,12 @@ android {
     }
 
     buildTypes {
+        create("staging") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".testing"
+            versionNameSuffix = "-testing"
+        }
         release {
             signingConfig = signingConfigs.getByName("release")
             optimization {
