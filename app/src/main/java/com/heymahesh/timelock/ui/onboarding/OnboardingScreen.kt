@@ -332,9 +332,9 @@ fun OnboardingContent(
                                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
                                             listOf(
-                                                MessageTone.FUNNY to "Funny 😄",
-                                                MessageTone.SWEET to "Sweet 💛",
-                                                MessageTone.FIRM to "Firm 🔒"
+                                                MessageTone.FUNNY to "Funny",
+                                                MessageTone.SWEET to "Sweet",
+                                                MessageTone.FIRM to "Firm"
                                             ).forEach { (tone, label) ->
                                                 val isSelected = selectedTone == tone
                                                 FilterChip(

@@ -50,7 +50,7 @@ class MessagePicker {
         appName: String
     ): String {
         val jokes = MessagePool.MEME_JOKES
-        if (jokes.isEmpty()) return "Taking a healthy break! 🌟"
+        if (jokes.isEmpty()) return "Taking a healthy break!"
 
         var index = (jokes.indices).random()
         if (jokes.size > 1 && index == lastMemeIndex) {

@@ -13,6 +13,7 @@ import com.heymahesh.timelock.data.preferences.AppTheme
 import com.heymahesh.timelock.data.preferences.Settings
 import com.heymahesh.timelock.navigation.TimeLockNavHost
 import com.heymahesh.timelock.ui.theme.TimeLockTheme
+import com.heymahesh.timelock.update.UpdateDialog
 
 class MainActivity : ComponentActivity() {
 
@@ -42,6 +43,7 @@ class MainActivity : ComponentActivity() {
             }
 
             TimeLockTheme(darkTheme = darkTheme) {
+                UpdateDialog()
                 TimeLockNavHost()
             }
         }

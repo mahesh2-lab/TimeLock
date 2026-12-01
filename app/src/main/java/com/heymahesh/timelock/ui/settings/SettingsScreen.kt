@@ -196,9 +196,9 @@ fun SettingsContent(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 listOf(
-                                    MessageTone.FUNNY to "Funny 😄",
-                                    MessageTone.SWEET to "Sweet 💛",
-                                    MessageTone.FIRM to "Firm 🔒"
+                                    MessageTone.FUNNY to "Funny",
+                                    MessageTone.SWEET to "Sweet",
+                                    MessageTone.FIRM to "Firm"
                                 ).forEach { (tone, label) ->
                                     val isSelected = personalization.messageTone == tone
                                     FilterChip(

@@ -12,18 +12,18 @@ android {
         applicationId = "com.heymahesh.timelock"
         minSdk = 26
         targetSdk = 37
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
         create("release") {
-            storeFile = file("release.jks")
-            storePassword = "TimeLockReleasePassword2026"
-            keyAlias = "timelock_key"
-            keyPassword = "TimeLockReleasePassword2026"
+            storeFile = file(System.getenv("KEYSTORE_FILE") ?: "release.jks")
+            storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "TimeLockReleasePassword2026"
+            keyAlias = System.getenv("KEY_ALIAS") ?: "timelock_key"
+            keyPassword = System.getenv("KEY_PASSWORD") ?: "TimeLockReleasePassword2026"
             enableV1Signing = true
             enableV2Signing = true
             enableV3Signing = true

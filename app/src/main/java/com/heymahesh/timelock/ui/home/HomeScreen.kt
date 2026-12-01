@@ -393,15 +393,6 @@ fun AppLimitCard(
                         style = TimeLockTheme.typography.labelSm,
                         color = TimeLockTheme.statusColors.statusPaused
                     )
-
-                    if (item.warningLine != null) {
-                        Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
-                        Text(
-                            text = item.warningLine,
-                            style = TimeLockTheme.typography.bodyMd,
-                            color = TimeLockTheme.statusColors.onStatusWarningContainer
-                        )
-                    }
                 }
 
                 Spacer(modifier = Modifier.width(TimeLockTheme.spacing.gutterSm))
