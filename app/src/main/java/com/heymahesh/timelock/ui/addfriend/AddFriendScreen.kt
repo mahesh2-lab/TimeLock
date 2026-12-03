@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,6 +44,7 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -77,6 +79,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.heymahesh.timelock.ui.components.MaxContentWidthContainer
 import com.heymahesh.timelock.ui.components.TimeLockButtonWithIcon
@@ -176,26 +179,21 @@ fun AddFriendContent(
             )
         }
     ) { paddingValues ->
-        Surface(
+        MaxContentWidthContainer(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues),
-            color = MaterialTheme.colorScheme.background
+                .padding(paddingValues)
+                .imePadding()
+                .padding(horizontal = TimeLockTheme.spacing.pageMargin),
+            maxWidth = 480.dp
         ) {
-            MaxContentWidthContainer(
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .imePadding()
-                    .padding(horizontal = TimeLockTheme.spacing.pageMargin),
-                maxWidth = 640.dp
+                    .verticalScroll(rememberScrollState())
+                    .padding(bottom = TimeLockTheme.spacing.gutterLg),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
-                        .padding(vertical = TimeLockTheme.spacing.gutterMd),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
                     if (uiState.hasConnectedPartner && !uiState.isEditingPartner) {
                         ConnectedPartnerCard(
                             uiState = uiState,
@@ -213,7 +211,7 @@ fun AddFriendContent(
                         SingleChoiceSegmentedButtonRow(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(bottom = TimeLockTheme.spacing.gutterLg)
+                                .padding(bottom = TimeLockTheme.spacing.gutterMd)
                         ) {
                             SegmentedButton(
                                 selected = uiState.mode == AddFriendMode.SHARE,
@@ -267,7 +265,6 @@ fun AddFriendContent(
             }
         }
     }
-}
 
 @Composable
 private fun ShareCodeView(
@@ -278,152 +275,145 @@ private fun ShareCodeView(
 ) {
     val activeCode = uiState.generatedPairingCode.ifBlank { uiState.savedFriendCode }
 
-    Column(
+    TimeLockCard(
         modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(TimeLockTheme.spacing.gutterLg)
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow
     ) {
-        TimeLockCard(
-            modifier = Modifier.fillMaxWidth(),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = TimeLockTheme.spacing.gutterXs),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
+            Text(
+                text = "Your QR Code",
+                style = TimeLockTheme.typography.titleLg,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            Spacer(modifier = Modifier.height(2.dp))
+
+            val displayName = uiState.userName.ifBlank { "you" }
+            Text(
+                text = if (uiState.userName.isNotBlank()) "Ask your friend to scan this QR code to connect with $displayName" else "Ask your friend to scan this QR code to connect",
+                style = TimeLockTheme.typography.bodyMd,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+
+            Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterMd))
+
+            Box(
+                modifier = Modifier
+                    .size(180.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Color.White)
+                    .padding(12.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "Your QR Code",
-                    style = TimeLockTheme.typography.titleLg,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                val displayName = uiState.userName.ifBlank { "you" }
-                Text(
-                    text = if (uiState.userName.isNotBlank()) "Ask your friend to scan this QR code to connect with $displayName" else "Ask your friend to scan this QR code to connect",
-                    style = TimeLockTheme.typography.bodyMd,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterMd))
-
-                Box(
-                    modifier = Modifier
-                        .size(220.dp)
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Color.White)
-                        .padding(16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (uiState.isBusy) {
-                        CircularProgressIndicator()
-                    } else {
-                        val qrBitmap = remember(uiState.qrPayload) {
-                            if (uiState.qrPayload.isNotBlank()) {
-                                QrCodeUtil.generateQrBitmap(content = uiState.qrPayload, sizePx = 512)
-                            } else {
-                                null
-                            }
-                        }
-                        if (qrBitmap != null) {
-                            Image(
-                                bitmap = qrBitmap.asImageBitmap(),
-                                contentDescription = "Your QR Code",
-                                modifier = Modifier.fillMaxSize()
-                            )
+                if (uiState.isBusy) {
+                    CircularProgressIndicator(modifier = Modifier.size(32.dp))
+                } else {
+                    val qrBitmap = remember(uiState.qrPayload) {
+                        if (uiState.qrPayload.isNotBlank()) {
+                            QrCodeUtil.generateQrBitmap(content = uiState.qrPayload, sizePx = 384)
+                        } else {
+                            null
                         }
                     }
-                }
-
-                if (uiState.shareError != null) {
-                    Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
-                    Text(
-                        text = uiState.shareError,
-                        style = TimeLockTheme.typography.bodyMd,
-                        color = TimeLockTheme.statusColors.statusBlocked,
-                        textAlign = TextAlign.Center
-                    )
+                    if (qrBitmap != null) {
+                        Image(
+                            bitmap = qrBitmap.asImageBitmap(),
+                            contentDescription = "Your QR Code",
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    }
                 }
             }
-        }
 
-        TimeLockCard(
-            modifier = Modifier.fillMaxWidth(),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
+            if (uiState.shareError != null) {
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
                 Text(
-                    text = "Your 6-Digit Code",
-                    style = TimeLockTheme.typography.titleLg,
-                    color = MaterialTheme.colorScheme.onSurface
+                    text = uiState.shareError,
+                    style = TimeLockTheme.typography.bodyMd,
+                    color = TimeLockTheme.statusColors.statusBlocked,
+                    textAlign = TextAlign.Center
                 )
+            }
 
-                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterMd))
+            Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterMd))
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                modifier = Modifier.padding(horizontal = TimeLockTheme.spacing.gutterSm)
+            )
+            Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterMd))
 
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val code = activeCode.ifBlank { "123456" }
-                    code.forEach { digit ->
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(TimeLockTheme.shapes.md)
-                                .background(MaterialTheme.colorScheme.primaryContainer),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = digit.toString(),
-                                style = MaterialTheme.typography.headlineMedium.copy(
-                                    fontWeight = FontWeight.Bold,
-                                    fontFamily = FontFamily.Monospace
-                                ),
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                        }
+            Text(
+                text = "Your 6-Digit Code",
+                style = TimeLockTheme.typography.titleLg,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
+
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val code = activeCode.ifBlank { "123456" }
+                code.forEach { digit ->
+                    Box(
+                        modifier = Modifier
+                            .size(width = 38.dp, height = 44.dp)
+                            .clip(TimeLockTheme.shapes.sm)
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = digit.toString(),
+                            style = MaterialTheme.typography.titleLarge.copy(
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 20.sp
+                            ),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
                     }
                 }
+            }
 
-                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
+            Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterMd))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(TimeLockTheme.spacing.gutterSm)
-                ) {
-                    TimeLockButtonWithIcon(
-                        text = "Copy Code",
-                        onClick = { onCopyCode(activeCode) },
-                        icon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },
-                        modifier = Modifier.weight(1f)
-                    )
-                    TimeLockButtonWithIcon(
-                        text = "Share",
-                        onClick = { onShareCode(uiState.qrPayload, activeCode) },
-                        icon = { Icon(Icons.Default.Share, contentDescription = null) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(TimeLockTheme.spacing.gutterSm)
+            ) {
+                TimeLockButtonWithIcon(
+                    text = "Copy Code",
+                    onClick = { onCopyCode(activeCode) },
+                    icon = { Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    modifier = Modifier.weight(1f)
+                )
+                TimeLockButtonWithIcon(
+                    text = "Share",
+                    onClick = { onShareCode(uiState.qrPayload, activeCode) },
+                    icon = { Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
 
-                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterXs))
-
-                TextButton(
-                    onClick = onRefreshCode,
-                    enabled = !uiState.isBusy
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Refresh,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.size(6.dp))
-                    Text("Generate New Code", style = TimeLockTheme.typography.labelLg)
-                }
+            TextButton(
+                onClick = onRefreshCode,
+                enabled = !uiState.isBusy,
+                modifier = Modifier.padding(top = 2.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Refresh,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("Generate New Code", style = TimeLockTheme.typography.labelMd)
             }
         }
     }
@@ -448,7 +438,7 @@ private fun ConnectedPartnerCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(64.dp)
+                    .size(52.dp)
                     .clip(CircleShape)
                     .background(TimeLockTheme.statusColors.statusActiveContainer),
                 contentAlignment = Alignment.Center
@@ -457,11 +447,11 @@ private fun ConnectedPartnerCard(
                     imageVector = Icons.Default.CheckCircle,
                     contentDescription = null,
                     tint = TimeLockTheme.statusColors.statusActive,
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.size(32.dp)
                 )
             }
 
-            Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterMd))
+            Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
 
             Text(
                 text = "Partner Connected",
@@ -469,19 +459,19 @@ private fun ConnectedPartnerCard(
                 color = MaterialTheme.colorScheme.onSurface
             )
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(2.dp))
 
             Text(
                 text = name,
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.primary
             )
 
             if (uiState.savedFriendCode.isNotBlank()) {
-                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterXs))
+                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = "Code: ${uiState.savedFriendCode}",
-                    style = TimeLockTheme.typography.titleMd,
+                    style = TimeLockTheme.typography.bodyMd,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
@@ -496,25 +486,23 @@ private fun ConnectedPartnerCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
+            Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterMd))
 
             TimeLockButtonWithIcon(
                 text = "View My QR & Share",
                 onClick = onViewMyCode,
-                icon = { Icon(Icons.Default.Share, contentDescription = null) },
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
-
-            TimeLockButtonWithIcon(
-                text = "Change Partner",
-                onClick = onEditPartner,
-                icon = { Icon(Icons.Default.QrCodeScanner, contentDescription = null) },
+                icon = { Icon(Icons.Default.Share, contentDescription = null, modifier = Modifier.size(16.dp)) },
                 modifier = Modifier.fillMaxWidth()
             )
 
             Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterXs))
+
+            TimeLockButtonWithIcon(
+                text = "Change Partner",
+                onClick = onEditPartner,
+                icon = { Icon(Icons.Default.QrCodeScanner, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                modifier = Modifier.fillMaxWidth()
+            )
 
             TextButton(onClick = onDisconnectPartner) {
                 Text(
@@ -562,7 +550,7 @@ private fun ConnectPartnerView(
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(TimeLockTheme.spacing.gutterLg)
+        verticalArrangement = Arrangement.spacedBy(TimeLockTheme.spacing.gutterMd)
     ) {
         if (uiState.hasConnectedPartner) {
             TimeLockCard(
@@ -605,7 +593,7 @@ private fun ConnectPartnerView(
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(2.dp))
 
                 Text(
                     text = "Point camera at QR code or pick image from gallery",
@@ -614,14 +602,14 @@ private fun ConnectPartnerView(
                     textAlign = TextAlign.Center
                 )
 
-                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterMd))
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
 
                 Box(
                     modifier = Modifier
-                        .size(240.dp)
-                        .clip(RoundedCornerShape(20.dp))
+                        .size(190.dp)
+                        .clip(RoundedCornerShape(16.dp))
                         .background(Color.Black.copy(alpha = 0.85f))
-                        .border(2.dp, TimeLockTheme.statusColors.statusActive, RoundedCornerShape(20.dp)),
+                        .border(1.5.dp, TimeLockTheme.statusColors.statusActive, RoundedCornerShape(16.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     if (hasCameraPermission) {
@@ -635,21 +623,21 @@ private fun ConnectPartnerView(
                                 .height(2.dp)
                                 .padding(horizontal = 8.dp)
                                 .align(Alignment.TopCenter)
-                                .padding(top = (scanLineY * 220).dp)
+                                .padding(top = (scanLineY * 170).dp)
                                 .background(TimeLockTheme.statusColors.statusActive)
                         )
                     } else {
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.padding(16.dp)
+                            modifier = Modifier.padding(12.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.QrCodeScanner,
                                 contentDescription = null,
                                 tint = Color.White.copy(alpha = 0.5f),
-                                modifier = Modifier.size(64.dp)
+                                modifier = Modifier.size(48.dp)
                             )
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(4.dp))
                             TextButton(onClick = { cameraPermissionLauncher.launch(android.Manifest.permission.CAMERA) }) {
                                 Text(
                                     text = "Enable Camera",
@@ -661,32 +649,29 @@ private fun ConnectPartnerView(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterMd))
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
 
                 TimeLockButtonWithIcon(
                     text = "Pick Image from Gallery",
                     onClick = onPickImage,
-                    icon = { Icon(Icons.Default.Image, contentDescription = null) },
+                    icon = { Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(16.dp)) },
                     modifier = Modifier.fillMaxWidth()
                 )
-            }
-        }
 
-        TimeLockCard(
-            modifier = Modifier.fillMaxWidth(),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterMd))
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                    modifier = Modifier.padding(horizontal = TimeLockTheme.spacing.gutterSm)
+                )
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterMd))
+
                 Text(
                     text = "Or Enter 6-Digit Code",
                     style = TimeLockTheme.typography.titleLg,
                     color = MaterialTheme.colorScheme.onSurface
                 )
 
-                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterMd))
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
 
                 SixDigitInputBox(
                     code = uiState.friendCodeInput,
@@ -694,7 +679,7 @@ private fun ConnectPartnerView(
                 )
 
                 if (uiState.friendCodeError != null) {
-                    Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
+                    Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterXs))
                     Text(
                         text = uiState.friendCodeError,
                         style = TimeLockTheme.typography.bodyMd,
@@ -702,7 +687,7 @@ private fun ConnectPartnerView(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
 
                 OutlinedTextField(
                     value = uiState.friendNameInput,
@@ -713,7 +698,7 @@ private fun ConnectPartnerView(
                     shape = TimeLockTheme.shapes.md
                 )
 
-                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterMd))
 
                 TimeLockPrimaryButton(
                     text = "Connect Partner",
@@ -751,7 +736,7 @@ private fun SixDigitInputBox(
         )
 
         Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             repeat(6) { index ->
@@ -765,17 +750,18 @@ private fun SixDigitInputBox(
 
                 Box(
                     modifier = Modifier
-                        .size(46.dp)
-                        .clip(TimeLockTheme.shapes.md)
+                        .size(width = 38.dp, height = 44.dp)
+                        .clip(TimeLockTheme.shapes.sm)
                         .background(MaterialTheme.colorScheme.surface)
-                        .border(1.5.dp, borderColor, TimeLockTheme.shapes.md),
+                        .border(1.5.dp, borderColor, TimeLockTheme.shapes.sm),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = char,
-                        style = MaterialTheme.typography.headlineMedium.copy(
+                        style = MaterialTheme.typography.titleLarge.copy(
                             fontWeight = FontWeight.Bold,
-                            fontFamily = FontFamily.Monospace
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 20.sp
                         ),
                         color = MaterialTheme.colorScheme.onSurface
                     )
@@ -799,7 +785,7 @@ private fun FriendSuccessDialog(
             ) {
                 Box(
                     modifier = Modifier
-                        .size(60.dp)
+                        .size(52.dp)
                         .clip(CircleShape)
                         .background(TimeLockTheme.statusColors.statusActiveContainer),
                     contentAlignment = Alignment.Center
@@ -808,13 +794,13 @@ private fun FriendSuccessDialog(
                         imageVector = Icons.Default.CheckCircle,
                         contentDescription = "Success",
                         tint = TimeLockTheme.statusColors.statusActive,
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(32.dp)
                     )
                 }
-                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterMd))
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
                 Text(
                     text = "Friend Added!",
-                    style = TimeLockTheme.typography.headlineLgMobile,
+                    style = TimeLockTheme.typography.titleLg,
                     textAlign = TextAlign.Center
                 )
             }
@@ -826,12 +812,12 @@ private fun FriendSuccessDialog(
             ) {
                 Text(
                     text = "You are now connected with ${friend.name.ifBlank { "your friend" }} as your accountability partner.",
-                    style = TimeLockTheme.typography.bodyLg,
+                    style = TimeLockTheme.typography.bodyMd,
                     textAlign = TextAlign.Center
                 )
 
                 if (friend.code.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
+                    Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterXs))
                     Text(
                         text = "Code: ${friend.code}",
                         style = TimeLockTheme.typography.titleMd,
