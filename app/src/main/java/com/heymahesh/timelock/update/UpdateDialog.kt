@@ -4,9 +4,22 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -46,7 +59,7 @@ fun UpdateDialog(
                     if (!s.info.force) viewModel.resetState()
                 },
                 title = { Text("Update available (${s.info.versionName})") },
-                text = { Text(s.info.notes.ifEmpty { "A new version of the app is available." }) },
+                text = { Text(s.info.notes.ifEmpty { "A new version of TimeLock is available." }) },
                 confirmButton = {
                     Button(onClick = {
                         val canInstall = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -86,7 +99,9 @@ fun UpdateDialog(
         }
         is UpdateState.Downloading -> {
             AlertDialog(
-                onDismissRequest = {},
+                onDismissRequest = {
+                    if (!s.info.force) viewModel.resetState()
+                },
                 title = { Text("Downloading Update") },
                 text = {
                     Column {
@@ -98,16 +113,24 @@ fun UpdateDialog(
                         )
                     }
                 },
-                confirmButton = {},
+                confirmButton = {
+                    if (!s.info.force) {
+                        TextButton(onClick = { viewModel.resetState() }) {
+                            Text("Cancel")
+                        }
+                    }
+                },
                 properties = androidx.compose.ui.window.DialogProperties(
-                    dismissOnBackPress = false,
-                    dismissOnClickOutside = false
+                    dismissOnBackPress = !s.info.force,
+                    dismissOnClickOutside = !s.info.force
                 )
             )
         }
         is UpdateState.Verifying -> {
             AlertDialog(
-                onDismissRequest = {},
+                onDismissRequest = {
+                    if (!s.info.force) viewModel.resetState()
+                },
                 title = { Text("Verifying Update") },
                 text = {
                     Column {
@@ -116,16 +139,24 @@ fun UpdateDialog(
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }
                 },
-                confirmButton = {},
+                confirmButton = {
+                    if (!s.info.force) {
+                        TextButton(onClick = { viewModel.resetState() }) {
+                            Text("Cancel")
+                        }
+                    }
+                },
                 properties = androidx.compose.ui.window.DialogProperties(
-                    dismissOnBackPress = false,
-                    dismissOnClickOutside = false
+                    dismissOnBackPress = !s.info.force,
+                    dismissOnClickOutside = !s.info.force
                 )
             )
         }
         is UpdateState.Installing -> {
             AlertDialog(
-                onDismissRequest = {},
+                onDismissRequest = {
+                    if (!s.info.force) viewModel.resetState()
+                },
                 title = { Text("Installing Update") },
                 text = {
                     Column {
@@ -136,8 +167,8 @@ fun UpdateDialog(
                 },
                 confirmButton = {},
                 properties = androidx.compose.ui.window.DialogProperties(
-                    dismissOnBackPress = false,
-                    dismissOnClickOutside = false
+                    dismissOnBackPress = !s.info.force,
+                    dismissOnClickOutside = !s.info.force
                 )
             )
         }
@@ -158,7 +189,7 @@ fun UpdateDialog(
                 dismissButton = {
                     if (s.info?.force != true) {
                         TextButton(onClick = { viewModel.resetState() }) {
-                            Text("Later")
+                            Text("Dismiss")
                         }
                     }
                 },
