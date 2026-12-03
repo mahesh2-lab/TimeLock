@@ -71,10 +71,10 @@ class SettingsViewModel : ViewModel() {
         }
     }
 
-    fun updateFriendDetails(name: String, phone: String) {
+    fun updateFriendDetails(name: String, code: String) {
         viewModelScope.launch {
             personalizationDataStore.updatePersonalization(
-                personalization.value.copy(friendName = name, friendPhone = phone)
+                personalization.value.copy(friendName = name, friendCode = code)
             )
         }
     }

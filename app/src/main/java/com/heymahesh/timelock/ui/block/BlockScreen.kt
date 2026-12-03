@@ -316,30 +316,12 @@ fun BlockScreen(
                                         contentColor = TimeLockTheme.statusColors.onStatusActive
                                     )
 
-                                    // Secondary Call Friend Button if phone provided
-                                    if (personalization.friendPhone.isNotBlank()) {
-                                        val friend = personalization.friendName.ifBlank { "Sam" }
-                                        OutlinedButton(
-                                            onClick = {
-                                                val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${personalization.friendPhone}"))
-                                                context.startActivity(intent)
-                                            },
-                                            modifier = Modifier.fillMaxWidth(),
-                                            shape = TimeLockTheme.shapes.full
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Call,
-                                                contentDescription = null,
-                                                tint = TimeLockTheme.statusColors.statusActive,
-                                                modifier = Modifier.size(18.dp)
-                                            )
-                                            Spacer(modifier = Modifier.width(TimeLockTheme.spacing.gutterSm))
-                                            Text(
-                                                text = "Call $friend",
-                                                style = TimeLockTheme.typography.labelLg,
-                                                color = MaterialTheme.colorScheme.onBackground
-                                            )
-                                        }
+                                    if (personalization.friendName.isNotBlank() && personalization.friendName != "Friend") {
+                                        Text(
+                                            text = "Accountability Partner: ${personalization.friendName}",
+                                            style = TimeLockTheme.typography.labelLg,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
                                     }
 
                                     // Need more time link if not in strict mode
@@ -400,7 +382,7 @@ fun BlockScreenPreview() {
             personalization = Personalization(
                 userName = "Alex",
                 friendName = "Sam",
-                friendPhone = "555-0199"
+                friendCode = "482915"
             ),
             onGoHome = {},
             onNeedMoreTime = {}

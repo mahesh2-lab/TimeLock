@@ -54,7 +54,8 @@ import com.heymahesh.timelock.util.PermissionsUtil
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel = viewModel(),
-    onOpenPermissionsScreen: () -> Unit
+    onOpenPermissionsScreen: () -> Unit,
+    onOpenAddFriend: () -> Unit
 ) {
     val settings by viewModel.settings.collectAsState()
     val personalization by viewModel.personalization.collectAsState()
@@ -91,6 +92,7 @@ fun SettingsScreen(
         personalization = personalization,
         allRequiredGranted = allRequiredGranted,
         onOpenPermissionsScreen = onOpenPermissionsScreen,
+        onOpenAddFriend = onOpenAddFriend,
         onUpdateUserName = { viewModel.updateUserName(it) },
         onUpdateFriendDetails = { name, phone -> viewModel.updateFriendDetails(name, phone) },
         onUpdateMessageTone = { viewModel.updateMessageTone(it) },
@@ -107,6 +109,7 @@ fun SettingsContent(
     personalization: Personalization = Personalization(),
     allRequiredGranted: Boolean = true,
     onOpenPermissionsScreen: () -> Unit = {},
+    onOpenAddFriend: () -> Unit = {},
     onUpdateUserName: (String) -> Unit = {},
     onUpdateFriendDetails: (String, String) -> Unit = { _, _ -> },
     onUpdateMessageTone: (MessageTone) -> Unit = {},
@@ -169,17 +172,17 @@ fun SettingsContent(
 
                             OutlinedTextField(
                                 value = personalization.friendName,
-                                onValueChange = { onUpdateFriendDetails(it, personalization.friendPhone) },
-                                label = { Text("Friend's name (for call button & alerts)") },
+                                onValueChange = { onUpdateFriendDetails(it, personalization.friendCode) },
+                                label = { Text("Friend's name") },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
                                 shape = TimeLockTheme.shapes.md
                             )
 
                             OutlinedTextField(
-                                value = personalization.friendPhone,
+                                value = personalization.friendCode,
                                 onValueChange = { onUpdateFriendDetails(personalization.friendName, it) },
-                                label = { Text("Friend's phone number (optional)") },
+                                label = { Text("Friend's code") },
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
                                 shape = TimeLockTheme.shapes.md
@@ -218,6 +221,43 @@ fun SettingsContent(
 
                     Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
                 }
+
+                // Accountability Partner Section
+                Text(
+                    text = "Accountability Partner",
+                    style = TimeLockTheme.typography.titleLg,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
+
+                TimeLockCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenAddFriend() },
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (personalization.friendName.isNotBlank() && personalization.friendName != "Friend") personalization.friendName else "Add Partner",
+                                style = TimeLockTheme.typography.titleMd,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = if (personalization.friendCode.isNotBlank()) "Code: ${personalization.friendCode} • Tap to view QR or change" else "Pair with a friend via QR code or 6-digit code",
+                                style = TimeLockTheme.typography.bodyMd,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
 
                 // Limits & Security Section
                 Text(

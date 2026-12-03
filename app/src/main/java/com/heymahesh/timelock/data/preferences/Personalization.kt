@@ -9,6 +9,7 @@ data class Personalization(
     val accentColorHex: String = "#8AD5B7",
     val photoUri: String = "",
     val friendName: String = "Friend",
-    val friendPhone: String = "",
+    val friendCode: String = "",
+    val myCode: String = "",
     val messageTone: MessageTone = MessageTone.FUNNY
 )

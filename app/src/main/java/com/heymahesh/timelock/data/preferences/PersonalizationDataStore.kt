@@ -16,17 +16,21 @@ class PersonalizationDataStore(private val context: Context) {
         val ACCENT_COLOR_HEX = stringPreferencesKey("accent_color_hex")
         val PHOTO_URI = stringPreferencesKey("photo_uri")
         val FRIEND_NAME = stringPreferencesKey("friend_name")
-        val FRIEND_PHONE = stringPreferencesKey("friend_phone")
+        val FRIEND_CODE = stringPreferencesKey("friend_code")
+        val MY_CODE = stringPreferencesKey("my_code")
         val MESSAGE_TONE = stringPreferencesKey("message_tone")
     }
 
     val personalizationFlow: Flow<Personalization> = context.personalizationDataStore.data.map { prefs ->
+        val existingMyCode = prefs[Keys.MY_CODE]
+        val myCode = if (!existingMyCode.isNullOrBlank()) existingMyCode else generate6DigitCode()
         Personalization(
             userName = prefs[Keys.USER_NAME] ?: "",
             accentColorHex = prefs[Keys.ACCENT_COLOR_HEX] ?: "#8AD5B7",
             photoUri = prefs[Keys.PHOTO_URI] ?: "",
             friendName = prefs[Keys.FRIEND_NAME] ?: "Friend",
-            friendPhone = prefs[Keys.FRIEND_PHONE] ?: "",
+            friendCode = prefs[Keys.FRIEND_CODE] ?: "",
+            myCode = myCode,
             messageTone = try {
                 MessageTone.valueOf(prefs[Keys.MESSAGE_TONE] ?: MessageTone.FUNNY.name)
             } catch (_: Exception) {
@@ -41,8 +45,13 @@ class PersonalizationDataStore(private val context: Context) {
             prefs[Keys.ACCENT_COLOR_HEX] = personalization.accentColorHex
             prefs[Keys.PHOTO_URI] = personalization.photoUri
             prefs[Keys.FRIEND_NAME] = personalization.friendName
-            prefs[Keys.FRIEND_PHONE] = personalization.friendPhone
+            prefs[Keys.FRIEND_CODE] = personalization.friendCode
+            prefs[Keys.MY_CODE] = personalization.myCode.ifBlank { generate6DigitCode() }
             prefs[Keys.MESSAGE_TONE] = personalization.messageTone.name
         }
+    }
+
+    private fun generate6DigitCode(): String {
+        return (100000..999999).random().toString()
     }
 }

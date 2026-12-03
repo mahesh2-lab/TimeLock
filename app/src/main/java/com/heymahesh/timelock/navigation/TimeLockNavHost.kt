@@ -18,6 +18,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.heymahesh.timelock.ui.addfriend.AddFriendScreen
 import com.heymahesh.timelock.ui.chooseapp.ChooseAppScreen
 import com.heymahesh.timelock.ui.home.HomeScreen
 import com.heymahesh.timelock.ui.onboarding.OnboardingScreen
@@ -184,7 +185,16 @@ private fun NavHostContent(
             SettingsScreen(
                 onOpenPermissionsScreen = {
                     navController.navigate(Screen.Permissions.route)
+                },
+                onOpenAddFriend = {
+                    navController.navigate(Screen.AddFriend.route)
                 }
+            )
+        }
+
+        composable(Screen.AddFriend.route) {
+            AddFriendScreen(
+                onBackClick = { navController.popBackStack() }
             )
         }
     }
