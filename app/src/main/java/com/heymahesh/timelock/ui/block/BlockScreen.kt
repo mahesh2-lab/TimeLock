@@ -3,6 +3,7 @@ package com.heymahesh.timelock.ui.block
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -19,6 +20,7 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -30,9 +32,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -63,6 +67,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewFontScale
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
@@ -74,6 +79,7 @@ import com.heymahesh.timelock.ui.components.MaxContentWidthContainer
 import com.heymahesh.timelock.ui.components.TimeLockPrimaryButton
 import com.heymahesh.timelock.ui.theme.TimeLockTheme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -93,7 +99,9 @@ fun BlockScreen(
     onNeedMoreTime: () -> Unit
 ) {
     val context = LocalContext.current
+    val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
     val messagePicker = remember { MessagePicker() }
+    var showRequestDialog by remember { mutableStateOf(false) }
 
     val blockMessage = remember(packageName) {
         messagePicker.pickBlockMessage(personalization, appName)
@@ -144,6 +152,8 @@ fun BlockScreen(
                 MaxContentWidthContainer(
                     modifier = Modifier
                         .fillMaxSize()
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
                         .imePadding()
                         .padding(horizontal = TimeLockTheme.spacing.pageMargin),
                     maxWidth = 480.dp
@@ -154,7 +164,7 @@ fun BlockScreen(
                             .verticalScroll(rememberScrollState())
                     ) {
                         val currentMaxHeight = maxHeight
-                        val timerSize = (currentMaxHeight * 0.34f).coerceIn(170.dp, 230.dp)
+                        val timerSize = (currentMaxHeight * 0.30f).coerceIn(140.dp, 210.dp)
 
                         AnimatedVisibility(
                             visible = isVisible,
@@ -198,7 +208,9 @@ fun BlockScreen(
                                         Text(
                                             text = "$appName · Daily limit reached",
                                             style = TimeLockTheme.typography.labelLg,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
@@ -320,14 +332,23 @@ fun BlockScreen(
                                         Text(
                                             text = "Accountability Partner: ${personalization.friendName}",
                                             style = TimeLockTheme.typography.labelLg,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier.fillMaxWidth()
                                         )
                                     }
 
                                     // Need more time link if not in strict mode
+                                    // Need more time link if not in strict mode
                                     if (!strictMode) {
                                         TextButton(
-                                            onClick = onNeedMoreTime,
+                                            onClick = {
+                                                if (personalization.friendName.isNotBlank()) {
+                                                    showRequestDialog = true
+                                                } else {
+                                                    onNeedMoreTime()
+                                                }
+                                            },
                                             modifier = Modifier.align(Alignment.CenterHorizontally)
                                         ) {
                                             Text(
@@ -348,6 +369,123 @@ fun BlockScreen(
             }
         }
     }
+
+    if (showRequestDialog) {
+        RequestExtraTimeDialog(
+            appName = appName,
+            friendName = personalization.friendName,
+            onDismiss = { showRequestDialog = false },
+            onRequestSent = { minutes, reason ->
+                coroutineScope.launch {
+                    val res = com.heymahesh.timelock.data.network.TimeLockApiClient.createTimeRequest(
+                        context = context,
+                        appPackage = packageName,
+                        minutes = minutes,
+                        reason = reason
+                    )
+                    res.fold(
+                        onSuccess = {
+                            Toast.makeText(context, "Request sent to ${personalization.friendName.ifBlank { "your partner" }}!", Toast.LENGTH_LONG).show()
+                        },
+                        onFailure = { err ->
+                            Toast.makeText(context, err.message ?: "Could not send request.", Toast.LENGTH_SHORT).show()
+                        }
+                    )
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun RequestExtraTimeDialog(
+    appName: String,
+    friendName: String,
+    onDismiss: () -> Unit,
+    onRequestSent: (minutes: Int, reason: String?) -> Unit
+) {
+    var selectedMinutes by remember { mutableStateOf(15) }
+    var reasonText by remember { mutableStateOf("") }
+    val options = listOf(5, 10, 15, 30)
+
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = "Request Extra Time",
+                style = TimeLockTheme.typography.titleLg
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(TimeLockTheme.spacing.gutterSm)
+            ) {
+                Text(
+                    text = "Ask ${friendName.ifBlank { "your partner" }} for more time on $appName.",
+                    style = TimeLockTheme.typography.bodyMd,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Text(
+                    text = "Select minutes:",
+                    style = TimeLockTheme.typography.labelLg
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(TimeLockTheme.spacing.gutterXs)
+                ) {
+                    options.forEach { min ->
+                        val isSelected = selectedMinutes == min
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(TimeLockTheme.shapes.md)
+                                .background(
+                                    if (isSelected) TimeLockTheme.statusColors.statusActiveContainer
+                                    else MaterialTheme.colorScheme.surfaceContainerHigh
+                                )
+                                .clickable { selectedMinutes = min }
+                                .padding(vertical = TimeLockTheme.spacing.gutterSm),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "${min}m",
+                                style = TimeLockTheme.typography.labelLg,
+                                color = if (isSelected) TimeLockTheme.statusColors.onStatusActiveContainer
+                                else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+
+                androidx.compose.material3.OutlinedTextField(
+                    value = reasonText,
+                    onValueChange = { reasonText = it },
+                    label = { Text("Reason (optional)") },
+                    placeholder = { Text("e.g. Need to finish work message") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = TimeLockTheme.shapes.md
+                )
+            }
+        },
+        confirmButton = {
+            TimeLockPrimaryButton(
+                text = "Send Request",
+                onClick = {
+                    onRequestSent(selectedMinutes, reasonText.trim().ifBlank { null })
+                    onDismiss()
+                }
+            )
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", style = TimeLockTheme.typography.labelLg)
+            }
+        }
+    )
 }
 
 private fun calculateRemainingMsToReset(resetHour: Int): Long {

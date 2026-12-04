@@ -5,16 +5,19 @@ import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
 import com.heymahesh.timelock.data.local.dao.AppLimitDao
 import com.heymahesh.timelock.data.local.dao.DailyUsageDao
+import com.heymahesh.timelock.data.local.dao.FriendDao
 import com.heymahesh.timelock.data.local.entity.AppLimitEntity
 import com.heymahesh.timelock.data.local.entity.DailyUsageEntity
+import com.heymahesh.timelock.data.local.entity.FriendEntity
 
 @Database(
-    entities = [AppLimitEntity::class, DailyUsageEntity::class],
-    version = 1,
+    entities = [AppLimitEntity::class, DailyUsageEntity::class, FriendEntity::class],
+    version = 2,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
 abstract class TimeLockDatabase : RoomDatabase() {
     abstract fun appLimitDao(): AppLimitDao
     abstract fun dailyUsageDao(): DailyUsageDao
+    abstract fun friendDao(): FriendDao
 }

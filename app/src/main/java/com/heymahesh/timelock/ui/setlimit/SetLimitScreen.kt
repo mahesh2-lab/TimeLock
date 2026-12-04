@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -57,7 +58,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewFontScale
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
@@ -68,6 +71,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.heymahesh.timelock.ui.components.MaxContentWidthContainer
 import com.heymahesh.timelock.ui.components.TimeLockBadge
 import com.heymahesh.timelock.ui.components.TimeLockCard
+import com.heymahesh.timelock.ui.components.TimeLockPrimaryButton
 import com.heymahesh.timelock.ui.components.TimeLockToggle
 import com.heymahesh.timelock.ui.theme.TimeLockTheme
 import java.time.DayOfWeek
@@ -125,6 +129,10 @@ fun SetLimitContent(
     onToggleWarnEnabled: (Boolean) -> Unit = {}
 ) {
     val appIcon = remember(packageName) { getAppIcon(context, packageName) }
+    val density = LocalDensity.current
+    val iconSizePx = remember(density) { with(density) { 56.dp.roundToPx() } }
+    val iconBitmap = remember(appIcon, iconSizePx) { appIcon?.toBitmap(iconSizePx, iconSizePx)?.asImageBitmap() }
+
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
     if (showDeleteConfirm) {
@@ -163,21 +171,13 @@ fun SetLimitContent(
                     }
                 },
                 actions = {
-                    Button(
+                    TimeLockPrimaryButton(
+                        text = "Save",
                         onClick = onSaveClick,
                         enabled = !uiState.isBlockedInStrictMode && !uiState.isLoading,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = TimeLockTheme.statusColors.statusActive,
-                            contentColor = TimeLockTheme.statusColors.onStatusActive
-                        ),
-                        shape = TimeLockTheme.shapes.full,
+                        isLoading = uiState.isSaving,
                         modifier = Modifier.padding(end = TimeLockTheme.spacing.gutterSm)
-                    ) {
-                        Text(
-                            text = "Save",
-                            style = TimeLockTheme.typography.labelLg
-                        )
-                    }
+                    )
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background
@@ -223,9 +223,9 @@ fun SetLimitContent(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            if (appIcon != null) {
+                            if (iconBitmap != null) {
                                 Image(
-                                    bitmap = appIcon.toBitmap(112, 112).asImageBitmap(),
+                                    bitmap = iconBitmap,
                                     contentDescription = uiState.appName,
                                     modifier = Modifier
                                         .size(56.dp)
@@ -251,14 +251,19 @@ fun SetLimitContent(
                                 Text(
                                     text = uiState.appName,
                                     style = TimeLockTheme.typography.headlineMd,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = uiState.packageName,
                                     style = TimeLockTheme.typography.labelSm,
-                                    color = TimeLockTheme.statusColors.statusPaused
+                                    color = TimeLockTheme.statusColors.statusPaused,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
+                            Spacer(modifier = Modifier.width(TimeLockTheme.spacing.gutterXs))
                             TimeLockBadge(
                                 text = if (uiState.isEditMode) "Active" else "New",
                                 containerColor = TimeLockTheme.statusColors.statusActiveContainer,
@@ -409,7 +414,7 @@ fun SetLimitContent(
 
                             Box(
                                 modifier = Modifier
-                                    .size(44.dp)
+                                    .size(48.dp)
                                     .clip(CircleShape)
                                     .background(bg)
                                     .clickable { onToggleDay(day) },
@@ -476,7 +481,9 @@ fun SetLimitContent(
                     if (uiState.isEditMode) {
                         OutlinedButton(
                             onClick = { showDeleteConfirm = true },
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = TimeLockTheme.spacing.touchTargetMin),
                             colors = ButtonDefaults.outlinedButtonColors(
                                 contentColor = TimeLockTheme.statusColors.statusBlocked
                             ),
@@ -521,7 +528,7 @@ fun TimePickerColumn(
             onClick = onIncrement,
             enabled = enabled,
             modifier = Modifier
-                .size(44.dp)
+                .size(48.dp)
                 .clip(CircleShape)
                 .background(TimeLockTheme.statusColors.statusActiveContainer)
         ) {
@@ -548,7 +555,7 @@ fun TimePickerColumn(
             onClick = onDecrement,
             enabled = enabled,
             modifier = Modifier
-                .size(44.dp)
+                .size(48.dp)
                 .clip(CircleShape)
                 .background(TimeLockTheme.statusColors.statusPausedContainer)
         ) {

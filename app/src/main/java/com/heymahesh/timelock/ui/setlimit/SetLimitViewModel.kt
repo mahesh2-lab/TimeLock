@@ -21,6 +21,7 @@ data class SetLimitUiState(
     val isEditMode: Boolean = false,
     val isBlockedInStrictMode: Boolean = false,
     val errorMessage: String? = null,
+    val isSaving: Boolean = false,
     val isSaved: Boolean = false,
     val isLoading: Boolean = true
 )
@@ -136,6 +137,7 @@ class SetLimitViewModel : ViewModel() {
             return
         }
 
+        _uiState.value = currentState.copy(isSaving = true)
         viewModelScope.launch {
             val limit = AppLimit(
                 packageName = currentState.packageName,
@@ -146,7 +148,7 @@ class SetLimitViewModel : ViewModel() {
                 warnEnabled = currentState.warnEnabled
             )
             appLimitRepo.saveLimit(limit)
-            _uiState.value = currentState.copy(isSaved = true)
+            _uiState.value = currentState.copy(isSaving = false, isSaved = true)
         }
     }
 
@@ -154,10 +156,11 @@ class SetLimitViewModel : ViewModel() {
         val currentState = _uiState.value
         if (currentState.isBlockedInStrictMode) return
         val pkg = currentState.packageName
+        _uiState.value = currentState.copy(isSaving = true)
         viewModelScope.launch {
             appLimitRepo.deleteLimit(pkg)
             usageRepo.deleteUsagesForPackage(pkg)
-            _uiState.value = currentState.copy(isSaved = true)
+            _uiState.value = currentState.copy(isSaving = false, isSaved = true)
         }
     }
 }

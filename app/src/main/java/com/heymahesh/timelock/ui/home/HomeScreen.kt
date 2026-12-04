@@ -11,6 +11,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,11 +19,14 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -34,13 +38,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.HourglassDisabled
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -58,6 +63,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewFontScale
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
@@ -78,7 +85,8 @@ import java.time.format.DateTimeFormatter
 fun HomeScreen(
     viewModel: HomeViewModel = viewModel(),
     onAddAppLimit: () -> Unit,
-    onEditAppLimit: (String) -> Unit
+    onEditAppLimit: (String) -> Unit,
+    onOpenNotifications: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
@@ -88,6 +96,7 @@ fun HomeScreen(
         context = context,
         onAddAppLimit = onAddAppLimit,
         onEditAppLimit = onEditAppLimit,
+        onOpenNotifications = onOpenNotifications,
         onToggleLimitEnabled = { limit, enabled -> viewModel.toggleLimitEnabled(limit, enabled) },
         onDeleteLimit = { pkg -> viewModel.deleteLimit(pkg) }
     )
@@ -99,6 +108,7 @@ fun HomeContent(
     context: Context = LocalContext.current,
     onAddAppLimit: () -> Unit = {},
     onEditAppLimit: (String) -> Unit = {},
+    onOpenNotifications: () -> Unit = {},
     onToggleLimitEnabled: (AppLimit, Boolean) -> Unit = { _, _ -> },
     onDeleteLimit: (String) -> Unit = {}
 ) {
@@ -112,12 +122,14 @@ fun HomeContent(
             ) {
                 Icon(imageVector = Icons.Default.Add, contentDescription = "Add Limit")
             }
-        }
+        },
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
     ) { paddingValues ->
         MaxContentWidthContainer(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
+                .statusBarsPadding()
                 .padding(horizontal = TimeLockTheme.spacing.pageMargin),
             maxWidth = 840.dp
         ) {
@@ -127,37 +139,76 @@ fun HomeContent(
                 Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
 
                 // Greeting & Summary Header
-                val todayStr = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, MMM d"))
-                Text(
-                    text = uiState.greetingText,
-                    style = TimeLockTheme.typography.headlineLgMobile,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = todayStr,
-                    style = TimeLockTheme.typography.bodyMd,
-                    color = TimeLockTheme.statusColors.statusPaused
-                )
+                val todayStr = LocalDate.now().format(DateTimeFormatter.ofPattern("EEEE, MMMM d"))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = uiState.greetingText,
+                            style = TimeLockTheme.typography.headlineLgMobile,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = todayStr,
+                            style = TimeLockTheme.typography.labelLg,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
 
-                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
+                    IconButton(onClick = onOpenNotifications) {
+                        Box {
+                            Icon(
+                                imageVector = Icons.Default.Notifications,
+                                contentDescription = "Notifications",
+                                tint = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier.size(28.dp)
+                            )
+                            if (uiState.hasPendingRequests) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .align(Alignment.TopEnd)
+                                        .clip(CircleShape)
+                                        .background(TimeLockTheme.statusColors.statusBlocked)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.section))
 
                 // Summary Card
                 val timeSavedMin = (uiState.timeSavedMs / (1000 * 60)).toInt()
                 TimeLockCard(
                     modifier = Modifier.fillMaxWidth(),
-                    containerColor = TimeLockTheme.statusColors.statusActiveContainer
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest
                 ) {
-                    Text(
-                        text = "${uiState.limitedAppCount} apps limited",
-                        style = TimeLockTheme.typography.titleLg,
-                        color = TimeLockTheme.statusColors.onStatusActiveContainer
-                    )
-                    Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterXs))
-                    Text(
-                        text = "${formatMin(timeSavedMin)} saved today",
-                        style = TimeLockTheme.typography.bodyLg,
-                        color = TimeLockTheme.statusColors.onStatusActiveContainer
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = "${uiState.limitedAppCount} limits active",
+                                style = TimeLockTheme.typography.titleLg,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "${formatMin(timeSavedMin)} saved today",
+                                style = TimeLockTheme.typography.bodyMd,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(TimeLockTheme.spacing.section))
@@ -189,33 +240,41 @@ fun HomeContent(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.HourglassDisabled,
-                            contentDescription = null,
-                            modifier = Modifier.size(64.dp),
-                            tint = TimeLockTheme.statusColors.statusPaused
-                        )
-                        Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
+                        Box(
+                            modifier = Modifier
+                                .size(80.dp)
+                                .clip(CircleShape)
+                                .background(TimeLockTheme.statusColors.statusActive.copy(alpha = 0.15f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(40.dp),
+                                tint = TimeLockTheme.statusColors.statusActive
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(TimeLockTheme.spacing.section))
                         Text(
-                            text = "No limits set yet",
+                            text = "Add your first limit",
                             style = TimeLockTheme.typography.titleLg,
                             color = MaterialTheme.colorScheme.onBackground
                         )
-                        Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterXs))
+                        Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
                         Text(
-                            text = "Take control of your screen time by creating your first limit.",
-                            style = TimeLockTheme.typography.bodyMd,
-                            color = TimeLockTheme.statusColors.statusPaused
+                            text = "Take control of your screen time.",
+                            style = TimeLockTheme.typography.bodyLg,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
+                        Spacer(modifier = Modifier.height(TimeLockTheme.spacing.section))
                         TimeLockPrimaryButton(
-                            text = "Add your first app",
+                            text = "Get Started",
                             onClick = onAddAppLimit
                         )
                     }
                 } else {
                     BoxWithConstraints(modifier = Modifier.weight(1f)) {
-                        val isWide = maxWidth >= 600.dp
+                        val isWide = this.maxWidth >= 600.dp
                         if (isWide) {
                             LazyVerticalGrid(
                                 columns = GridCells.Adaptive(minSize = 340.dp),
@@ -268,6 +327,9 @@ fun AppLimitCard(
 ) {
     var showMenu by remember { mutableStateOf(false) }
     val appIcon = remember(item.limit.packageName) { getAppIcon(context, item.limit.packageName) }
+    val density = LocalDensity.current
+    val iconSizePx = remember(density) { with(density) { 48.dp.roundToPx() } }
+    val iconBitmap = remember(appIcon, iconSizePx) { appIcon?.toBitmap(iconSizePx, iconSizePx)?.asImageBitmap() }
 
     val containerColor = when (item.state) {
         CardState.NORMAL -> MaterialTheme.colorScheme.surfaceContainerLow
@@ -342,9 +404,9 @@ fun AppLimitCard(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                if (appIcon != null) {
+                if (iconBitmap != null) {
                     Image(
-                        bitmap = appIcon.toBitmap(96, 96).asImageBitmap(),
+                        bitmap = iconBitmap,
                         contentDescription = item.limit.appName,
                         modifier = Modifier
                             .size(48.dp)
@@ -360,8 +422,11 @@ fun AppLimitCard(
                             text = item.limit.appName,
                             style = TimeLockTheme.typography.titleLg,
                             color = contentColor,
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
+                        Spacer(modifier = Modifier.width(TimeLockTheme.spacing.gutterXs))
                         when (item.state) {
                             CardState.BLOCKED -> Icon(imageVector = Icons.Default.Lock, contentDescription = "Blocked", tint = TimeLockTheme.statusColors.statusBlocked)
                             CardState.WARNING -> TimeLockBadge(text = remainingBadgeText, containerColor = TimeLockTheme.statusColors.statusWarning, contentColor = TimeLockTheme.statusColors.onStatusWarning)
@@ -391,7 +456,9 @@ fun AppLimitCard(
                     Text(
                         text = "${formatMin(usedMin)} used / ${formatMin(item.limit.dailyLimitMin)} limit",
                         style = TimeLockTheme.typography.labelSm,
-                        color = TimeLockTheme.statusColors.statusPaused
+                        color = TimeLockTheme.statusColors.statusPaused,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
 

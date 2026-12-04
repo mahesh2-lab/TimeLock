@@ -36,6 +36,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewFontScale
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
@@ -138,7 +140,7 @@ fun PinContent(
                                 verticalArrangement = Arrangement.Center
                             ) {
                                 PinKeypad(
-                                    keySize = (currentMaxHeight / 5).coerceIn(40.dp, 56.dp),
+                                    keySize = (currentMaxHeight / 5).coerceIn(48.dp, 56.dp),
                                     onDigitPress = { onDigitPress(it) },
                                     onDeletePress = { onDeletePress() }
                                 )
@@ -173,7 +175,10 @@ private fun PinTitleAndDots(uiState: PinUiState) {
         Text(
             text = uiState.title,
             style = TimeLockTheme.typography.headlineLgMobile,
-            color = MaterialTheme.colorScheme.onBackground
+            color = MaterialTheme.colorScheme.onBackground,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
         )
 
         Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
@@ -196,7 +201,8 @@ private fun PinTitleAndDots(uiState: PinUiState) {
             Text(
                 text = uiState.errorMessage!!,
                 style = TimeLockTheme.typography.bodyMd,
-                color = TimeLockTheme.statusColors.statusBlocked
+                color = TimeLockTheme.statusColors.statusBlocked,
+                textAlign = TextAlign.Center
             )
         }
     }

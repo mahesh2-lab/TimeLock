@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+import com.heymahesh.timelock.data.local.entity.FriendEntity
+
 class SettingsViewModel : ViewModel() {
 
     private val settingsRepo = TimeLockApplication.instance.settingsRepository
@@ -68,6 +70,10 @@ class SettingsViewModel : ViewModel() {
     fun updateUserName(name: String) {
         viewModelScope.launch {
             personalizationDataStore.updatePersonalization(personalization.value.copy(userName = name))
+            com.heymahesh.timelock.data.network.TimeLockApiClient.updateDeviceMe(
+                TimeLockApplication.instance,
+                name = name
+            )
         }
     }
 
@@ -76,6 +82,17 @@ class SettingsViewModel : ViewModel() {
             personalizationDataStore.updatePersonalization(
                 personalization.value.copy(friendName = name, friendCode = code)
             )
+            if (name.isNotBlank() || code.isNotBlank()) {
+                TimeLockApplication.instance.friendRepository.saveFriend(
+                    FriendEntity(
+                        id = "primary",
+                        name = name,
+                        code = code
+                    )
+                )
+            } else {
+                TimeLockApplication.instance.friendRepository.clearFriends()
+            }
         }
     }
 

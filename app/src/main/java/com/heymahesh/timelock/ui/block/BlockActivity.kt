@@ -8,13 +8,17 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import com.heymahesh.timelock.TimeLockApplication
 import com.heymahesh.timelock.data.preferences.AppTheme
 import com.heymahesh.timelock.data.preferences.Personalization
 import com.heymahesh.timelock.data.preferences.Settings
 import com.heymahesh.timelock.ui.theme.TimeLockTheme
+import kotlin.math.min
 
 class BlockActivity : ComponentActivity() {
 
@@ -51,18 +55,36 @@ class BlockActivity : ComponentActivity() {
                 )
             }
 
-            TimeLockTheme(darkTheme = darkTheme) {
-                BlockScreen(
-                    packageName = packageName,
-                    appName = appName,
-                    usedMs = usedMs,
-                    limitMs = limitMs,
-                    resetHour = settings.resetHour,
-                    strictMode = settings.strictMode,
-                    personalization = personalization,
-                    onGoHome = { goHome() },
-                    onNeedMoreTime = { openPinScreen() }
+            val currentDensity = LocalDensity.current
+            val displayMetrics = resources.displayMetrics
+            val widthPx = min(displayMetrics.widthPixels, displayMetrics.heightPixels).toFloat()
+            val currentDpWidth = widthPx / currentDensity.density
+
+            val targetDensity = if (currentDpWidth < 600f) {
+                Density(
+                    density = widthPx / 411f,
+                    fontScale = 1f
                 )
+            } else {
+                currentDensity
+            }
+
+            CompositionLocalProvider(
+                LocalDensity provides targetDensity
+            ) {
+                TimeLockTheme(darkTheme = darkTheme) {
+                    BlockScreen(
+                        packageName = packageName,
+                        appName = appName,
+                        usedMs = usedMs,
+                        limitMs = limitMs,
+                        resetHour = settings.resetHour,
+                        strictMode = settings.strictMode,
+                        personalization = personalization,
+                        onGoHome = { goHome() },
+                        onNeedMoreTime = { openPinScreen() }
+                    )
+                }
             }
         }
     }

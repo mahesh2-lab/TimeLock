@@ -3,6 +3,7 @@ package com.heymahesh.timelock.navigation
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
@@ -21,6 +22,7 @@ import androidx.navigation.navArgument
 import com.heymahesh.timelock.ui.addfriend.AddFriendScreen
 import com.heymahesh.timelock.ui.chooseapp.ChooseAppScreen
 import com.heymahesh.timelock.ui.home.HomeScreen
+import com.heymahesh.timelock.ui.notifications.NotificationScreen
 import com.heymahesh.timelock.ui.onboarding.OnboardingScreen
 import com.heymahesh.timelock.ui.permissions.PermissionsScreen
 import com.heymahesh.timelock.ui.setlimit.SetLimitScreen
@@ -44,7 +46,7 @@ fun TimeLockNavHost(
     val showNav = currentRoute in navRoutes
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val isWide = maxWidth >= 600.dp
+        val isWide = this.maxWidth >= 600.dp
 
         if (isWide && showNav) {
             Row(modifier = Modifier.fillMaxSize()) {
@@ -81,12 +83,13 @@ fun TimeLockNavHost(
                             }
                         )
                     }
-                }
+                },
+                contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0.dp)
             ) { paddingValues ->
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(paddingValues)
+                        .padding(bottom = paddingValues.calculateBottomPadding())
                 ) {
                     NavHostContent(navController = navController, startDestination = startDestination)
                 }
@@ -152,6 +155,9 @@ private fun NavHostContent(
                 },
                 onEditAppLimit = { pkg ->
                     navController.navigate(Screen.SetLimit.createRoute(pkg))
+                },
+                onOpenNotifications = {
+                    navController.navigate(Screen.Notifications.route)
                 }
             )
         }
@@ -194,6 +200,12 @@ private fun NavHostContent(
 
         composable(Screen.AddFriend.route) {
             AddFriendScreen(
+                onBackClick = { navController.popBackStack() }
+            )
+        }
+
+        composable(Screen.Notifications.route) {
+            NotificationScreen(
                 onBackClick = { navController.popBackStack() }
             )
         }

@@ -5,11 +5,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -20,7 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
-import androidx.compose.material3.Surface
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -33,6 +36,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewFontScale
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
@@ -118,15 +122,18 @@ fun SettingsContent(
     onToggleWarn1min: (Boolean) -> Unit = {},
     onUpdateTheme: (AppTheme) -> Unit = {}
 ) {
-    Surface(
+    Scaffold(
         modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+    ) { paddingValues ->
         MaxContentWidthContainer(
             modifier = Modifier
                 .fillMaxSize()
+                .padding(paddingValues)
+                .statusBarsPadding()
                 .imePadding()
-                .padding(TimeLockTheme.spacing.pageMargin)
+                .padding(horizontal = TimeLockTheme.spacing.pageMargin)
                 .verticalScroll(rememberScrollState()),
             maxWidth = 720.dp
         ) {
@@ -245,7 +252,9 @@ fun SettingsContent(
                             Text(
                                 text = if (personalization.friendName.isNotBlank() && personalization.friendName != "Friend") personalization.friendName else "Add Partner",
                                 style = TimeLockTheme.typography.titleMd,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
@@ -341,6 +350,7 @@ fun SettingsContent(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .defaultMinSize(minHeight = TimeLockTheme.spacing.touchTargetMin)
                                     .clip(TimeLockTheme.shapes.sm)
                                     .clickable { onUpdateTheme(theme) }
                                     .padding(vertical = TimeLockTheme.spacing.gutterSm, horizontal = TimeLockTheme.spacing.gutterXs),

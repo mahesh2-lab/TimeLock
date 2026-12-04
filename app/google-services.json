@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "750307984671",
+    "project_id": "timelock-8c380",
+    "storage_bucket": "timelock-8c380.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:750307984671:android:e4772bf96888351412dc2a",
+        "android_client_info": {
+          "package_name": "com.heymahesh.timelock"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBzxO9LMAqaXCu-728-AHtyAhcq73yJZjI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

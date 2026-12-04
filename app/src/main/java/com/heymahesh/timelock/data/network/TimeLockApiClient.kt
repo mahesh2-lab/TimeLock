@@ -19,6 +19,7 @@ data class DeviceRegisterResponse(
     val deviceId: String,
     val deviceSecret: String,
     val platform: String,
+    val name: String? = null,
     val createdAt: String
 )
 
@@ -35,6 +36,7 @@ data class PairRecord(
     val limitedDevice: String,
     val approverDevice: String,
     val partnerDeviceId: String,
+    val partnerName: String? = null,
     val partnerPushTokenInvalid: Boolean,
     val createdAt: String,
     val unpairedBy: String?,
@@ -143,14 +145,28 @@ object TimeLockApiClient {
 
     suspend fun registerDevice(
         context: Context,
-        pushToken: String? = null
+        pushToken: String? = null,
+        name: String? = null
     ): Result<DeviceRegisterResponse> = withContext(Dispatchers.IO) {
         try {
+            val existingId = SecureCredentialsManager.getDeviceId(context)
+            val existingSecret = SecureCredentialsManager.getDeviceSecret(context)
+
+            if (existingId.isNotBlank() && existingSecret.isNotBlank()) {
+                val updateRes = updateDeviceMe(context, name = name, pushToken = pushToken)
+                if (updateRes.isSuccess) {
+                    return@withContext updateRes
+                }
+            }
+
             val storedToken = pushToken ?: SecureCredentialsManager.getPushToken(context) ?: "fcm_token_placeholder"
 
             val bodyJson = JSONObject().apply {
                 put("push_token", storedToken)
                 put("platform", "android")
+                if (!name.isNullOrBlank()) {
+                    put("name", name.take(100))
+                }
             }.toString()
 
             val request = Request.Builder()
@@ -166,6 +182,7 @@ object TimeLockApiClient {
                         deviceId = json.getString("device_id"),
                         deviceSecret = json.getString("device_secret"),
                         platform = json.optString("platform", "android"),
+                        name = json.optString("name", "").takeIf { it.isNotBlank() && it != "null" },
                         createdAt = json.optString("created_at", "")
                     )
                     SecureCredentialsManager.saveCredentials(context, regResponse.deviceId, regResponse.deviceSecret)
@@ -179,12 +196,38 @@ object TimeLockApiClient {
         }
     }
 
+    suspend fun updateDeviceMe(
+        context: Context,
+        name: String? = null,
+        pushToken: String? = null
+    ): Result<DeviceRegisterResponse> {
+        val bodyJson = JSONObject().apply {
+            if (!name.isNullOrBlank()) put("name", name.take(100))
+            if (!pushToken.isNullOrBlank()) put("push_token", pushToken)
+        }.toString()
+
+        return executeAuthenticated(context, "PATCH", "/devices/me", bodyJson) { _, body ->
+            val json = JSONObject(body)
+            val rawName = if (json.isNull("name")) null else json.optString("name", "").trim()
+            val cleanName = if (rawName.isNullOrBlank() || rawName == "null") null else rawName
+            DeviceRegisterResponse(
+                deviceId = json.getString("device_id"),
+                deviceSecret = SecureCredentialsManager.getDeviceSecret(context),
+                platform = json.optString("platform", "android"),
+                name = cleanName,
+                createdAt = json.optString("created_at", "")
+            )
+        }
+    }
+
     suspend fun createPairingCode(
         context: Context,
-        role: String = "limited"
+        role: String = "limited",
+        name: String? = null
     ): Result<PairingCodeResponse> {
         val bodyJson = JSONObject().apply {
             put("role", role)
+            if (!name.isNullOrBlank()) put("name", name.take(100))
         }.toString()
 
         return executeAuthenticated(context, "POST", "/pairing/codes", bodyJson) { _, body ->
@@ -199,10 +242,12 @@ object TimeLockApiClient {
 
     suspend fun claimPairingCode(
         context: Context,
-        code: String
+        code: String,
+        name: String? = null
     ): Result<PairRecord> {
         val bodyJson = JSONObject().apply {
             put("code", code.trim())
+            if (!name.isNullOrBlank()) put("name", name.take(100))
         }.toString()
 
         return executeAuthenticated(context, "POST", "/pairing/claim", bodyJson) { _, body ->
@@ -250,6 +295,18 @@ object TimeLockApiClient {
                 unpairedAt = json.optString("unpaired_at", "").ifBlank { null }
             )
         }
+    }
+
+    suspend fun pingPartner(
+        context: Context,
+        message: String? = null
+    ): Result<Boolean> {
+        val bodyJson = JSONObject().apply {
+            put("type", "ping")
+            if (!message.isNullOrBlank()) put("message", message)
+        }.toString()
+
+        return executeAuthenticated(context, "POST", "/ping", bodyJson) { _, _ -> true }
     }
 
     suspend fun createTimeRequest(
@@ -361,8 +418,8 @@ object TimeLockApiClient {
                 val responseBody = response.body?.string() ?: ""
 
                 if (response.code == 401) {
-                    SecureCredentialsManager.clearCredentials(context)
-                    val regResult = registerDevice(context)
+                    val storedToken = SecureCredentialsManager.getPushToken(context)
+                    val regResult = registerDevice(context, pushToken = storedToken)
                     if (regResult.isSuccess) {
                         val newSecret = SecureCredentialsManager.getDeviceSecret(context)
                         val retryRequest = Request.Builder()
@@ -400,6 +457,9 @@ object TimeLockApiClient {
     }
 
     private fun parsePairRecord(json: JSONObject): PairRecord {
+        val rawPartnerName = if (json.isNull("partner_name")) null else json.optString("partner_name", "").trim()
+        val cleanPartnerName = if (rawPartnerName.isNullOrBlank() || rawPartnerName == "null" || rawPartnerName == "Friend") null else rawPartnerName
+
         return PairRecord(
             id = json.getString("id"),
             status = json.getString("status"),
@@ -407,6 +467,7 @@ object TimeLockApiClient {
             limitedDevice = json.optString("limited_device", ""),
             approverDevice = json.optString("approver_device", ""),
             partnerDeviceId = json.optString("partner_device_id", ""),
+            partnerName = cleanPartnerName,
             partnerPushTokenInvalid = json.optBoolean("partner_push_token_invalid", false),
             createdAt = json.optString("created_at", ""),
             unpairedBy = json.optString("unpaired_by", "").ifBlank { null },

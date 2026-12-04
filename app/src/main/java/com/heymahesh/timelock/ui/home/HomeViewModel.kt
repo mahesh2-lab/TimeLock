@@ -33,7 +33,8 @@ data class HomeUiState(
     val limitedAppCount: Int = 0,
     val timeSavedMs: Long = 0L,
     val isStrictMode: Boolean = false,
-    val isLoading: Boolean = false
+    val isLoading: Boolean = false,
+    val hasPendingRequests: Boolean = false
 )
 
 class HomeViewModel : ViewModel() {

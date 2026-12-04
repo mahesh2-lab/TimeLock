@@ -1,5 +1,7 @@
 package com.heymahesh.timelock.navigation
 
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
@@ -22,7 +24,9 @@ fun TimeLockNavigationRail(
     )
 
     NavigationRail(
-        modifier = modifier,
+        modifier = modifier
+            .statusBarsPadding()
+            .navigationBarsPadding(),
         containerColor = TimeLockTheme.statusColors.statusPausedContainer,
         contentColor = TimeLockTheme.statusColors.onStatusPausedContainer
     ) {

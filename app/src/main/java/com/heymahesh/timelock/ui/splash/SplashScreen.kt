@@ -7,8 +7,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -22,11 +24,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewFontScale
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
 import androidx.compose.ui.unit.dp
 import com.heymahesh.timelock.TimeLockApplication
+import com.heymahesh.timelock.ui.components.MaxContentWidthContainer
 import com.heymahesh.timelock.ui.theme.TimeLockTheme
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -57,43 +62,57 @@ fun SplashContent() {
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
     ) {
-        Column(
+        MaxContentWidthContainer(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
+                .statusBarsPadding()
+                .navigationBarsPadding()
                 .padding(TimeLockTheme.spacing.pageMargin),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            maxWidth = 600.dp
         ) {
-            Box(
+            Column(
                 modifier = Modifier
-                    .size(96.dp)
-                    .background(TimeLockTheme.statusColors.statusActive, CircleShape),
-                contentAlignment = Alignment.Center
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
             ) {
-                Icon(
-                    imageVector = Icons.Default.Lock,
-                    contentDescription = "TimeLock Logo",
-                    tint = TimeLockTheme.statusColors.onStatusActive,
-                    modifier = Modifier.size(48.dp)
+                Box(
+                    modifier = Modifier
+                        .size(96.dp)
+                        .background(TimeLockTheme.statusColors.statusActive, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Lock,
+                        contentDescription = "TimeLock Logo",
+                        tint = TimeLockTheme.statusColors.onStatusActive,
+                        modifier = Modifier.size(48.dp)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterXl))
+
+                Text(
+                    text = "TimeLock",
+                    style = TimeLockTheme.typography.displayLgMobile,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterXs))
+
+                Text(
+                    text = "Focus & Wellbeing Companion",
+                    style = TimeLockTheme.typography.bodyMd,
+                    color = TimeLockTheme.statusColors.statusPaused,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-
-            Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterXl))
-
-            Text(
-                text = "TimeLock",
-                style = TimeLockTheme.typography.displayLgMobile,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-
-            Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterXs))
-
-            Text(
-                text = "Focus & Wellbeing Companion",
-                style = TimeLockTheme.typography.bodyMd,
-                color = TimeLockTheme.statusColors.statusPaused
-            )
         }
     }
 }

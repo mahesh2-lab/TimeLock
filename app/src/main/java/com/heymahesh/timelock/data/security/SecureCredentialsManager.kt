@@ -7,29 +7,54 @@ import androidx.security.crypto.MasterKey
 
 object SecureCredentialsManager {
 
-    private const val PREFS_FILE = "timelock_secure_prefs"
+    private const val PREFS_FILE = "timelock_secure_prefs_v2"
+    private const val LEGACY_PREFS_FILE = "timelock_secure_prefs"
     private const val KEY_DEVICE_ID = "device_id"
     private const val KEY_DEVICE_SECRET = "device_secret"
     private const val KEY_PUSH_TOKEN = "push_token"
     private const val KEY_APPROVAL_PUB_KEY = "cached_approval_pub_key"
     private const val KEY_CONSUMED_REQ_IDS = "consumed_request_ids"
 
+    @Synchronized
     private fun getPrefs(context: Context): SharedPreferences {
-        return try {
+        val standardPrefs = context.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
+        val existingId = standardPrefs.getString(KEY_DEVICE_ID, "") ?: ""
+        if (existingId.isNotBlank()) {
+            return standardPrefs
+        }
+
+        // Migration from legacy encrypted prefs if present
+        try {
             val masterKey = MasterKey.Builder(context)
                 .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
                 .build()
 
-            EncryptedSharedPreferences.create(
+            val encryptedPrefs = EncryptedSharedPreferences.create(
                 context,
-                PREFS_FILE,
+                LEGACY_PREFS_FILE,
                 masterKey,
                 EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
                 EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
             )
+
+            val legacyId = encryptedPrefs.getString(KEY_DEVICE_ID, "") ?: ""
+            val legacySecret = encryptedPrefs.getString(KEY_DEVICE_SECRET, "") ?: ""
+            val legacyToken = encryptedPrefs.getString(KEY_PUSH_TOKEN, null)
+
+            if (legacyId.isNotBlank()) {
+                standardPrefs.edit()
+                    .putString(KEY_DEVICE_ID, legacyId)
+                    .putString(KEY_DEVICE_SECRET, legacySecret)
+                    .apply {
+                        if (!legacyToken.isNullOrBlank()) putString(KEY_PUSH_TOKEN, legacyToken)
+                    }
+                    .apply()
+            }
         } catch (_: Exception) {
-            context.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
+            // Standard prefs will serve as stable fallback
         }
+
+        return standardPrefs
     }
 
     fun getDeviceId(context: Context): String {

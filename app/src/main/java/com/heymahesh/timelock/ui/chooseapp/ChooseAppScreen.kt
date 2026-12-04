@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -49,6 +50,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewFontScale
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
@@ -152,8 +155,8 @@ fun ChooseAppContent(
                 ) {
                     Text(
                         text = "Show system apps",
-                        style = TimeLockTheme.typography.bodyMd,
-                        color = TimeLockTheme.statusColors.statusPaused
+                        style = TimeLockTheme.typography.titleMd,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Switch(
                         checked = uiState.showSystemApps,
@@ -220,7 +223,7 @@ fun ChooseAppContent(
                             }
                         } else {
                             LazyColumn(
-                                verticalArrangement = Arrangement.spacedBy(TimeLockTheme.spacing.gutterSm)
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 items(
                                     items = uiState.apps,
@@ -254,27 +257,31 @@ fun AppItemRow(
     onSelect: () -> Unit
 ) {
     val appIcon = remember(app.packageName) { AppIconCache.getIcon(context, app.packageName) }
+    val density = LocalDensity.current
+    val iconSizePx = remember(density) { with(density) { 48.dp.roundToPx() } }
+    val iconBitmap = remember(appIcon, iconSizePx) { appIcon?.toBitmap(iconSizePx, iconSizePx)?.asImageBitmap() }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = TimeLockTheme.spacing.touchTargetMin)
             .clip(TimeLockTheme.shapes.md)
             .clickable(enabled = !app.hasLimitSet, onClick = onSelect)
-            .padding(vertical = TimeLockTheme.spacing.gutterSm, horizontal = TimeLockTheme.spacing.gutterXs),
+            .padding(vertical = TimeLockTheme.spacing.gutterXs, horizontal = TimeLockTheme.spacing.gutterXs),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (appIcon != null) {
+        if (iconBitmap != null) {
             Image(
-                bitmap = appIcon.toBitmap(96, 96).asImageBitmap(),
+                bitmap = iconBitmap,
                 contentDescription = app.appName,
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(48.dp)
                     .clip(TimeLockTheme.shapes.sm)
             )
         } else {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(48.dp)
                     .clip(TimeLockTheme.shapes.sm),
                 contentAlignment = Alignment.Center
             ) {
@@ -291,12 +298,16 @@ fun AppItemRow(
             Text(
                 text = app.appName,
                 style = TimeLockTheme.typography.titleMd,
-                color = if (app.hasLimitSet) TimeLockTheme.statusColors.statusPaused else MaterialTheme.colorScheme.onSurface
+                color = if (app.hasLimitSet) TimeLockTheme.statusColors.statusPaused else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = app.packageName,
                 style = TimeLockTheme.typography.labelSm,
-                color = TimeLockTheme.statusColors.statusPaused
+                color = TimeLockTheme.statusColors.statusPaused,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
 

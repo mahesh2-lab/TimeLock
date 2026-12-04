@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -33,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.tooling.preview.PreviewFontScale
 import androidx.compose.ui.tooling.preview.PreviewScreenSizes
@@ -194,6 +197,8 @@ fun PermissionsContent(
         MaxContentWidthContainer(
             modifier = Modifier
                 .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
                 .padding(TimeLockTheme.spacing.pageMargin),
             maxWidth = 720.dp
         ) {
@@ -241,7 +246,9 @@ fun PermissionsContent(
                                     Text(
                                         text = item.title + if (item.isRequired) "" else " (Optional)",
                                         style = TimeLockTheme.typography.titleMd,
-                                        color = if (item.isGranted) TimeLockTheme.statusColors.onStatusActiveContainer else MaterialTheme.colorScheme.onSurface
+                                        color = if (item.isGranted) TimeLockTheme.statusColors.onStatusActiveContainer else MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterXs))
                                     Text(

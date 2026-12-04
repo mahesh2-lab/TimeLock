@@ -3,16 +3,18 @@ package com.heymahesh.timelock.ui.components
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import com.heymahesh.timelock.ui.theme.TimeLockTheme
 
 @Composable
@@ -21,23 +23,32 @@ fun TimeLockPrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    isLoading: Boolean = false,
     containerColor: Color = TimeLockTheme.statusColors.statusActive,
     contentColor: Color = TimeLockTheme.statusColors.onStatusActive
 ) {
     Button(
         onClick = onClick,
         modifier = modifier.defaultMinSize(minHeight = TimeLockTheme.spacing.touchTargetMin),
-        enabled = enabled,
+        enabled = enabled && !isLoading,
         shape = TimeLockTheme.shapes.full,
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor
         )
     ) {
-        Text(
-            text = text,
-            style = TimeLockTheme.typography.labelLg
-        )
+        if (isLoading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                color = contentColor,
+                strokeWidth = 2.dp
+            )
+        } else {
+            Text(
+                text = text,
+                style = TimeLockTheme.typography.labelLg
+            )
+        }
     }
 }
 
@@ -48,26 +59,35 @@ fun TimeLockButtonWithIcon(
     icon: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    isLoading: Boolean = false,
     containerColor: Color = TimeLockTheme.statusColors.statusActive,
     contentColor: Color = TimeLockTheme.statusColors.onStatusActive
 ) {
     Button(
         onClick = onClick,
         modifier = modifier.defaultMinSize(minHeight = TimeLockTheme.spacing.touchTargetMin),
-        enabled = enabled,
+        enabled = enabled && !isLoading,
         shape = TimeLockTheme.shapes.full,
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor
         )
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            icon()
-            Spacer(modifier = Modifier.width(TimeLockTheme.spacing.gutterSm))
-            Text(
-                text = text,
-                style = TimeLockTheme.typography.labelLg
+        if (isLoading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                color = contentColor,
+                strokeWidth = 2.dp
             )
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                icon()
+                Spacer(modifier = Modifier.width(TimeLockTheme.spacing.gutterSm))
+                Text(
+                    text = text,
+                    style = TimeLockTheme.typography.labelLg
+                )
+            }
         }
     }
 }

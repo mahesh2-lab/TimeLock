@@ -4,8 +4,11 @@ import android.app.Application
 import android.graphics.Bitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.heymahesh.timelock.TimeLockApplication
+import com.heymahesh.timelock.data.local.entity.FriendEntity
 import com.heymahesh.timelock.data.network.ApiException
 import com.heymahesh.timelock.data.network.PairRecord
+import com.heymahesh.timelock.data.network.RequestRecord
 import com.heymahesh.timelock.data.network.ServerOfflineException
 import com.heymahesh.timelock.data.network.TimeLockApiClient
 import com.heymahesh.timelock.data.preferences.Personalization
@@ -13,6 +16,9 @@ import com.heymahesh.timelock.data.preferences.PersonalizationDataStore
 import com.heymahesh.timelock.data.security.SecureCredentialsManager
 import com.heymahesh.timelock.util.FriendQrData
 import com.heymahesh.timelock.util.QrCodeUtil
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,29 +45,66 @@ data class AddFriendUiState(
     val partnerPushTokenInvalid: Boolean = false,
     val isEditingPartner: Boolean = false,
     val friendCodeInput: String = "",
-    val friendNameInput: String = "",
     val friendCodeError: String? = null,
     val shareError: String? = null,
     val isBusy: Boolean = false,
     val isSuccess: Boolean = false,
-    val connectedFriend: FriendQrData? = null
+    val connectedFriend: FriendQrData? = null,
+    val pendingRequests: List<RequestRecord> = emptyList(),
+    val timesHelped: Int = 0,
+    val totalMinutesGranted: Int = 0,
+    val requestsHandled: Int = 0,
+    val notifyOnPing: Boolean = true
 ) {
     val hasConnectedPartner: Boolean
-        get() = isServerPaired || savedFriendCode.isNotBlank() ||
-            (savedFriendName.isNotBlank() && savedFriendName != "Friend")
+        get() = isServerPaired || savedFriendCode.isNotBlank()
 }
 
 class AddFriendViewModel(application: Application) : AndroidViewModel(application) {
 
     private val dataStore = PersonalizationDataStore(application)
+    private val friendRepository = TimeLockApplication.instance.friendRepository
 
     private val _uiState = MutableStateFlow(AddFriendUiState())
     val uiState: StateFlow<AddFriendUiState> = _uiState.asStateFlow()
 
     private var currentPersonalization = Personalization()
     private var lastScannedRaw: String? = null
+    private var pollJob: Job? = null
 
     init {
+        viewModelScope.launch {
+            friendRepository.getPrimaryFriend().collectLatest { localFriend ->
+                if (localFriend != null && localFriend.status == "active") {
+                    _uiState.update { state ->
+                        state.copy(
+                            savedFriendName = localFriend.name,
+                            savedFriendCode = localFriend.code,
+                            isServerPaired = true,
+                            isEditingPartner = false,
+                            partnerPushTokenInvalid = localFriend.partnerPushTokenInvalid
+                        )
+                    }
+                } else {
+                    val wasPaired = _uiState.value.isServerPaired
+                    _uiState.update { state ->
+                        state.copy(
+                            savedFriendName = "",
+                            savedFriendCode = "",
+                            isServerPaired = false,
+                            isEditingPartner = false
+                        )
+                    }
+                    if (wasPaired) {
+                        if (_uiState.value.mode == AddFriendMode.SHARE) {
+                            generatePairingCode()
+                        }
+                        startPairStatusPolling()
+                    }
+                }
+            }
+        }
+
         viewModelScope.launch {
             checkServerStatus()
             val deviceId = SecureCredentialsManager.getDeviceId(getApplication())
@@ -70,6 +113,9 @@ class AddFriendViewModel(application: Application) : AndroidViewModel(applicatio
             }
             if (_uiState.value.isServerOnline) {
                 syncPairStatusFromServer()
+                if (!_uiState.value.isServerPaired) {
+                    startPairStatusPolling()
+                }
             }
         }
 
@@ -90,9 +136,23 @@ class AddFriendViewModel(application: Application) : AndroidViewModel(applicatio
                         qrPayload = payload,
                         savedFriendName = personalization.friendName,
                         savedFriendCode = personalization.friendCode,
-                        friendCodeInput = if (state.isEditingPartner) state.friendCodeInput else "",
-                        friendNameInput = if (state.isEditingPartner) state.friendNameInput else ""
+                        notifyOnPing = personalization.notifyOnPing,
+                        friendCodeInput = if (state.isEditingPartner) state.friendCodeInput else ""
                     )
+                }
+            }
+        }
+    }
+
+    private fun startPairStatusPolling() {
+        if (pollJob?.isActive == true) return
+        pollJob = viewModelScope.launch {
+            while (isActive) {
+                delay(2000)
+                if (_uiState.value.isServerOnline && !_uiState.value.isServerPaired) {
+                    syncPairStatusFromServer()
+                } else if (_uiState.value.isServerPaired) {
+                    break
                 }
             }
         }
@@ -113,27 +173,65 @@ class AddFriendViewModel(application: Application) : AndroidViewModel(applicatio
         val context = getApplication<Application>()
         val pairResult = TimeLockApiClient.getPairStatus(context)
         pairResult.onSuccess { pairStatus ->
+            val wasPaired = _uiState.value.isServerPaired
             if (pairStatus.status == "active" && pairStatus.pair != null) {
                 val pair = pairStatus.pair
-                val partnerName = if (currentPersonalization.friendName != "Friend") currentPersonalization.friendName else "Accountability Partner"
+                val rawPartnerName = pair.partnerName?.trim()
+                val partnerName = if (rawPartnerName.isNullOrBlank() || rawPartnerName == "null" || rawPartnerName == "Friend") {
+                    if (currentPersonalization.friendName.isNotBlank() && currentPersonalization.friendName != "null" && currentPersonalization.friendName != "Friend") {
+                        currentPersonalization.friendName
+                    } else {
+                        "Your Partner"
+                    }
+                } else {
+                    rawPartnerName
+                }
+                val partnerCode = pair.partnerDeviceId.take(6)
                 dataStore.updatePersonalization(
                     currentPersonalization.copy(
                         friendName = partnerName,
-                        friendCode = pair.partnerDeviceId.take(6)
+                        friendCode = partnerCode
                     )
                 )
+                friendRepository.saveFriend(
+                    FriendEntity(
+                        id = "primary",
+                        name = partnerName,
+                        code = partnerCode,
+                        deviceId = pair.partnerDeviceId,
+                        status = pair.status,
+                        role = pair.role,
+                        partnerPushTokenInvalid = pair.partnerPushTokenInvalid
+                    )
+                )
+                pollJob?.cancel()
+                pollJob = null
                 _uiState.update {
                     it.copy(
                         isServerPaired = true,
+                        isEditingPartner = false,
                         partnerPushTokenInvalid = pair.partnerPushTokenInvalid,
                         savedFriendName = partnerName,
-                        savedFriendCode = pair.partnerDeviceId.take(6)
+                        savedFriendCode = partnerCode,
+                        isSuccess = if (!wasPaired) true else it.isSuccess,
+                        connectedFriend = if (!wasPaired) FriendQrData(name = partnerName, code = partnerCode, deviceId = pair.partnerDeviceId) else it.connectedFriend,
+                        generatedPairingCode = ""
                     )
                 }
+                fetchPendingRequests()
             } else {
+                dataStore.updatePersonalization(
+                    currentPersonalization.copy(
+                        friendName = "",
+                        friendCode = ""
+                    )
+                )
+                friendRepository.clearFriends()
                 _uiState.update {
                     it.copy(
                         isServerPaired = false,
+                        savedFriendName = "",
+                        savedFriendCode = "",
                         partnerPushTokenInvalid = false
                     )
                 }
@@ -164,6 +262,9 @@ class AddFriendViewModel(application: Application) : AndroidViewModel(applicatio
         ) {
             generatePairingCode()
         }
+        if (!state.isServerPaired && state.isServerOnline) {
+            startPairStatusPolling()
+        }
     }
 
     fun setEditingPartner(editing: Boolean) {
@@ -172,7 +273,6 @@ class AddFriendViewModel(application: Application) : AndroidViewModel(applicatio
             it.copy(
                 isEditingPartner = editing,
                 friendCodeInput = "",
-                friendNameInput = "",
                 friendCodeError = null,
                 shareError = null,
                 generatedPairingCode = ""
@@ -193,13 +293,84 @@ class AddFriendViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
-    fun updateFriendNameInput(name: String) {
-        _uiState.update { it.copy(friendNameInput = name) }
+    fun pingPartner() {
+        pingPartnerWithMessage(null)
     }
 
-    fun updateUserData(name: String) {
+    fun pingPartnerWithMessage(customMessage: String? = null) {
+        val partnerName = _uiState.value.savedFriendName.ifBlank { "Partner" }
         viewModelScope.launch {
-            dataStore.updatePersonalization(currentPersonalization.copy(userName = name))
+            val context = getApplication<Application>()
+            val textToSend = customMessage ?: "Ping from ${currentPersonalization.userName.ifBlank { "your friend" }}!"
+            val res = TimeLockApiClient.pingPartner(context, message = textToSend)
+            val msg = if (res.isSuccess) {
+                if (!customMessage.isNullOrBlank()) "Sent \"$customMessage\" to $partnerName!" else "Ping sent to $partnerName!"
+            } else {
+                "Could not send ping to server."
+            }
+            _uiState.update {
+                it.copy(shareError = msg)
+            }
+        }
+    }
+
+    fun toggleNotifyOnPing(enabled: Boolean) {
+        viewModelScope.launch {
+            dataStore.updatePersonalization(currentPersonalization.copy(notifyOnPing = enabled))
+        }
+    }
+
+    fun fetchPendingRequests() {
+        viewModelScope.launch {
+            if (!_uiState.value.isServerOnline) return@launch
+            val context = getApplication<Application>()
+            val res = TimeLockApiClient.getRequests(context)
+            res.onSuccess { list ->
+                val pending = list.filter { it.status == "pending" }
+                val helped = list.count { it.status == "approved" }
+                val minutesGranted = list.filter { it.status == "approved" }.sumOf { it.approvedMinutes ?: it.minutes }
+                val handled = list.count { it.status == "approved" || it.status == "denied" }
+                _uiState.update {
+                    it.copy(
+                        pendingRequests = pending,
+                        timesHelped = helped,
+                        totalMinutesGranted = minutesGranted,
+                        requestsHandled = handled
+                    )
+                }
+            }
+        }
+    }
+
+    fun approveTimeRequest(requestId: String, minutes: Int? = null) {
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            val res = TimeLockApiClient.approveRequest(context, requestId = requestId, minutes = minutes)
+            res.fold(
+                onSuccess = {
+                    fetchPendingRequests()
+                    _uiState.update { it.copy(shareError = "Request approved!") }
+                },
+                onFailure = { err ->
+                    _uiState.update { it.copy(shareError = err.message ?: "Could not approve request.") }
+                }
+            )
+        }
+    }
+
+    fun denyTimeRequest(requestId: String) {
+        viewModelScope.launch {
+            val context = getApplication<Application>()
+            val res = TimeLockApiClient.denyRequest(context, requestId = requestId)
+            res.fold(
+                onSuccess = {
+                    fetchPendingRequests()
+                    _uiState.update { it.copy(shareError = "Request denied.") }
+                },
+                onFailure = { err ->
+                    _uiState.update { it.copy(shareError = err.message ?: "Could not deny request.") }
+                }
+            )
         }
     }
 
@@ -237,7 +408,11 @@ class AddFriendViewModel(application: Application) : AndroidViewModel(applicatio
                 )
             }
 
-            val result = TimeLockApiClient.createPairingCode(context, role = "limited")
+            val result = TimeLockApiClient.createPairingCode(
+                context = context,
+                role = "limited",
+                name = currentPersonalization.userName.ifBlank { null }
+            )
             result.fold(
                 onSuccess = { res ->
                     val payload = QrCodeUtil.createFriendPayload(
@@ -253,6 +428,7 @@ class AddFriendViewModel(application: Application) : AndroidViewModel(applicatio
                             qrPayload = payload
                         )
                     }
+                    startPairStatusPolling()
                 },
                 onFailure = { err ->
                     _uiState.update {
@@ -280,9 +456,7 @@ class AddFriendViewModel(application: Application) : AndroidViewModel(applicatio
             return
         }
 
-        val friendName = parsed.name.ifBlank {
-            state.friendNameInput.trim().ifBlank { "Friend" }
-        }
+        val friendName = parsed.name.ifBlank { "Friend" }
 
         claimCode(parsed.code, friendName)
     }
@@ -304,8 +478,7 @@ class AddFriendViewModel(application: Application) : AndroidViewModel(applicatio
             return
         }
 
-        val friendName = _uiState.value.friendNameInput.trim().ifBlank { "Friend" }
-        claimCode(code, friendName)
+        claimCode(code, "Friend")
     }
 
     private fun claimCode(code: String, friendName: String) {
@@ -321,12 +494,15 @@ class AddFriendViewModel(application: Application) : AndroidViewModel(applicatio
             _uiState.update {
                 it.copy(
                     isBusy = true,
-                    friendCodeError = null,
-                    friendNameInput = friendName
+                    friendCodeError = null
                 )
             }
 
-            val claimResult = TimeLockApiClient.claimPairingCode(context, code)
+            val claimResult = TimeLockApiClient.claimPairingCode(
+                context = context,
+                code = code,
+                name = currentPersonalization.userName.ifBlank { null }
+            )
             claimResult.fold(
                 onSuccess = { pairRecord ->
                     completePairing(pairRecord, friendName)
@@ -352,6 +528,14 @@ class AddFriendViewModel(application: Application) : AndroidViewModel(applicatio
                     friendCode = code
                 )
             )
+            friendRepository.saveFriend(
+                FriendEntity(
+                    id = "primary",
+                    name = friendName,
+                    code = code,
+                    status = "local"
+                )
+            )
             _uiState.update {
                 it.copy(
                     isSuccess = true,
@@ -364,13 +548,29 @@ class AddFriendViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     private suspend fun completePairing(pairRecord: PairRecord, friendName: String) {
-        val cleanName = friendName.ifBlank { "Friend" }
+        val rawPartnerName = pairRecord.partnerName?.trim()
+        val cleanName = if (rawPartnerName.isNullOrBlank() || rawPartnerName == "null" || rawPartnerName == "Friend") {
+            if (friendName.isNotBlank() && friendName != "null" && friendName != "Friend") friendName else "Your Partner"
+        } else {
+            rawPartnerName
+        }
         val code = pairRecord.partnerDeviceId.take(6)
 
         dataStore.updatePersonalization(
             currentPersonalization.copy(
                 friendName = cleanName,
                 friendCode = code
+            )
+        )
+        friendRepository.saveFriend(
+            FriendEntity(
+                id = "primary",
+                name = cleanName,
+                code = code,
+                deviceId = pairRecord.partnerDeviceId,
+                status = pairRecord.status,
+                role = pairRecord.role,
+                partnerPushTokenInvalid = pairRecord.partnerPushTokenInvalid
             )
         )
         _uiState.update {
@@ -398,25 +598,27 @@ class AddFriendViewModel(application: Application) : AndroidViewModel(applicatio
             }
             dataStore.updatePersonalization(
                 currentPersonalization.copy(
-                    friendName = "Friend",
+                    friendName = "",
                     friendCode = ""
                 )
             )
+            friendRepository.clearFriends()
             _uiState.update {
                 it.copy(
                     isBusy = false,
                     isServerPaired = false,
+                    savedFriendName = "",
+                    savedFriendCode = "",
                     partnerPushTokenInvalid = false,
                     friendCodeInput = "",
-                    friendNameInput = "",
                     isEditingPartner = false,
                     friendCodeError = null,
-                    shareError = null
+                    shareError = null,
+                    mode = AddFriendMode.SHARE
                 )
             }
-            if (_uiState.value.mode == AddFriendMode.SHARE) {
-                generatePairingCode()
-            }
+            generatePairingCode()
+            startPairStatusPolling()
         }
     }
 

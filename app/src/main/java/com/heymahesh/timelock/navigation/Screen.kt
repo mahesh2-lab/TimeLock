@@ -12,6 +12,7 @@ sealed class Screen(val route: String) {
     data object Stats : Screen("stats")
     data object Settings : Screen("settings")
     data object AddFriend : Screen("add_friend")
+    data object Notifications : Screen("notifications")
     data object Pin : Screen("pin/{mode}") {
         fun createRoute(mode: String): String = "pin/$mode"
     }

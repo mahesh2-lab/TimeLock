@@ -11,12 +11,14 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -25,7 +27,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material3.CircularProgressIndicator
@@ -34,7 +35,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -45,6 +46,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -60,14 +63,17 @@ fun StatsScreen(
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
 
-    Surface(
+    Scaffold(
         modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+    ) { paddingValues ->
         MaxContentWidthContainer(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(TimeLockTheme.spacing.pageMargin),
+                .padding(paddingValues)
+                .statusBarsPadding()
+                .padding(horizontal = TimeLockTheme.spacing.pageMargin),
             maxWidth = 840.dp
         ) {
             Column(
@@ -227,7 +233,9 @@ fun StatsScreen(
                                 Text(
                                     text = streakTitle,
                                     style = TimeLockTheme.typography.titleLg,
-                                    color = TimeLockTheme.statusColors.onStatusActiveContainer
+                                    color = TimeLockTheme.statusColors.onStatusActiveContainer,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 if (badgeText != null) {
                                     Spacer(modifier = Modifier.width(TimeLockTheme.spacing.gutterSm))
@@ -300,12 +308,6 @@ fun StatsScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.BarChart,
-                            contentDescription = null,
-                            modifier = Modifier.size(64.dp),
-                            tint = TimeLockTheme.statusColors.statusPaused
-                        )
                         Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
                         Text(
                             text = "No stats yet",
@@ -362,6 +364,9 @@ private fun AppStatRow(
     context: Context
 ) {
     val appIcon = remember(item.packageName) { getAppIcon(context, item.packageName) }
+    val density = LocalDensity.current
+    val iconSizePx = remember(density) { with(density) { 40.dp.roundToPx() } }
+    val iconBitmap = remember(appIcon, iconSizePx) { appIcon?.toBitmap(iconSizePx, iconSizePx)?.asImageBitmap() }
     val usedMin = (item.usedMs / (1000 * 60)).toInt()
 
     TimeLockCard(
@@ -372,9 +377,9 @@ private fun AppStatRow(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (appIcon != null) {
+            if (iconBitmap != null) {
                 Image(
-                    bitmap = appIcon.toBitmap(96, 96).asImageBitmap(),
+                    bitmap = iconBitmap,
                     contentDescription = item.appName,
                     modifier = Modifier
                         .size(40.dp)
@@ -391,8 +396,12 @@ private fun AppStatRow(
                     Text(
                         text = item.appName,
                         style = TimeLockTheme.typography.titleMd,
-                        color = MaterialTheme.colorScheme.onSurface
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
                     )
+                    Spacer(modifier = Modifier.width(TimeLockTheme.spacing.gutterXs))
                     Text(
                         text = formatMin(usedMin),
                         style = TimeLockTheme.typography.labelLg,
