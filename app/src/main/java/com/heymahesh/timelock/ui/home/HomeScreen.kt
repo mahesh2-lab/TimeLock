@@ -29,10 +29,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import com.heymahesh.timelock.ui.theme.fadeSlideIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -281,14 +282,15 @@ fun HomeContent(
                                 horizontalArrangement = Arrangement.spacedBy(TimeLockTheme.spacing.gutterLg),
                                 verticalArrangement = Arrangement.spacedBy(TimeLockTheme.spacing.gutterLg)
                             ) {
-                                items(uiState.items, key = { it.limit.packageName }) { item ->
+                                itemsIndexed(uiState.items, key = { _, item -> item.limit.packageName }) { index, item ->
                                     AppLimitCard(
                                         item = item,
                                         context = context,
                                         isStrictMode = uiState.isStrictMode,
                                         onCardClick = { onEditAppLimit(item.limit.packageName) },
                                         onToggleEnabled = { enabled -> onToggleLimitEnabled(item.limit, enabled) },
-                                        onDelete = { onDeleteLimit(item.limit.packageName) }
+                                        onDelete = { onDeleteLimit(item.limit.packageName) },
+                                        modifier = Modifier.fadeSlideIn(index)
                                     )
                                 }
                             }
@@ -296,14 +298,15 @@ fun HomeContent(
                             LazyColumn(
                                 verticalArrangement = Arrangement.spacedBy(TimeLockTheme.spacing.gutterLg)
                             ) {
-                                items(uiState.items, key = { it.limit.packageName }) { item ->
+                                itemsIndexed(uiState.items, key = { _, item -> item.limit.packageName }) { index, item ->
                                     AppLimitCard(
                                         item = item,
                                         context = context,
                                         isStrictMode = uiState.isStrictMode,
                                         onCardClick = { onEditAppLimit(item.limit.packageName) },
                                         onToggleEnabled = { enabled -> onToggleLimitEnabled(item.limit, enabled) },
-                                        onDelete = { onDeleteLimit(item.limit.packageName) }
+                                        onDelete = { onDeleteLimit(item.limit.packageName) },
+                                        modifier = Modifier.fadeSlideIn(index)
                                     )
                                 }
                             }
@@ -323,7 +326,8 @@ fun AppLimitCard(
     isStrictMode: Boolean,
     onCardClick: () -> Unit,
     onToggleEnabled: (Boolean) -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     var showMenu by remember { mutableStateOf(false) }
     val appIcon = remember(item.limit.packageName) { getAppIcon(context, item.limit.packageName) }
@@ -389,7 +393,7 @@ fun AppLimitCard(
         }
     }
 
-    Box {
+    Box(modifier = modifier) {
         TimeLockCard(
             modifier = Modifier
                 .fillMaxWidth()

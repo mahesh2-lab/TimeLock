@@ -10,9 +10,12 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,6 +30,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -72,6 +76,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -919,41 +924,83 @@ private fun ConnectedPartnerCard(
 
         Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
 
-        // 6. Press and Hold to Remove Section
+        // 6. Press and Hold to Remove Section with Progressive Background & Loading
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
-                text = "Press and hold to remove",
+                text = "Press and hold to remove partner",
                 style = TimeLockTheme.typography.labelSm,
                 color = Color(0xFF6B7280)
             )
 
             Spacer(modifier = Modifier.height(6.dp))
 
+            var isHolding by remember { mutableStateOf(false) }
+
+            val animatedProgress by animateFloatAsState(
+                targetValue = if (isHolding) 1f else 0f,
+                animationSpec = if (isHolding) tween(durationMillis = 1500, easing = LinearEasing) else tween(durationMillis = 150),
+                label = "HoldToConfirmProgress"
+            )
+
+            LaunchedEffect(animatedProgress) {
+                if (animatedProgress >= 1f && isHolding) {
+                    isHolding = false
+                    onDisconnectPartner()
+                }
+            }
+
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(52.dp)
+                    .height(54.dp)
                     .clip(CircleShape)
                     .background(Color(0xFFFEE4E2))
-                    .combinedClickable(
-                        onClick = {
-                            Toast.makeText(context, "Press and hold to remove partner", Toast.LENGTH_SHORT).show()
-                        },
-                        onLongClick = onDisconnectPartner
-                    ),
+                    .pointerInput(Unit) {
+                        detectTapGestures(
+                            onPress = {
+                                isHolding = true
+                                tryAwaitRelease()
+                                isHolding = false
+                            }
+                        )
+                    },
                 contentAlignment = Alignment.Center
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        imageVector = Icons.Default.PersonRemove,
-                        contentDescription = "Remove Partner",
-                        tint = Color(0xFFB42318),
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
+                // Progressive background fill from left to right
+                Box(
+                    modifier = Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(animatedProgress)
+                        .align(Alignment.CenterStart)
+                        .background(Color(0xFFFECDCA))
+                )
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    if (animatedProgress > 0f) {
+                        CircularProgressIndicator(
+                            progress = { animatedProgress },
+                            modifier = Modifier.size(20.dp),
+                            color = Color(0xFFB42318),
+                            trackColor = Color(0xFFFEE4E2),
+                            strokeWidth = 2.5.dp
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                    } else {
+                        Icon(
+                            imageVector = Icons.Default.PersonRemove,
+                            contentDescription = "Remove Partner",
+                            tint = Color(0xFFB42318),
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                    }
+
                     Text(
                         text = "Remove Partner",
                         style = TimeLockTheme.typography.titleMd,

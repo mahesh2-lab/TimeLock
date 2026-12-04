@@ -106,7 +106,11 @@ private fun NavHostContent(
     NavHost(
         navController = navController,
         startDestination = startDestination,
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier.fillMaxSize(),
+        enterTransition = com.heymahesh.timelock.ui.theme.navEnterTransition(),
+        exitTransition = com.heymahesh.timelock.ui.theme.navExitTransition(),
+        popEnterTransition = com.heymahesh.timelock.ui.theme.navPopEnterTransition(),
+        popExitTransition = com.heymahesh.timelock.ui.theme.navPopExitTransition()
     ) {
         composable(Screen.Splash.route) {
             SplashScreen(

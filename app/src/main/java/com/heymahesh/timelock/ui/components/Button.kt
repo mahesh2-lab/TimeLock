@@ -1,5 +1,6 @@
 package com.heymahesh.timelock.ui.components
 
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -11,11 +12,13 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.heymahesh.timelock.ui.theme.TimeLockTheme
+import com.heymahesh.timelock.ui.theme.pressScale
 
 @Composable
 fun TimeLockPrimaryButton(
@@ -27,11 +30,15 @@ fun TimeLockPrimaryButton(
     containerColor: Color = TimeLockTheme.statusColors.statusActive,
     contentColor: Color = TimeLockTheme.statusColors.onStatusActive
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
-        modifier = modifier.defaultMinSize(minHeight = TimeLockTheme.spacing.touchTargetMin),
+        modifier = modifier
+            .pressScale(interactionSource)
+            .defaultMinSize(minHeight = TimeLockTheme.spacing.touchTargetMin),
         enabled = enabled && !isLoading,
         shape = TimeLockTheme.shapes.full,
+        interactionSource = interactionSource,
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor
@@ -63,11 +70,15 @@ fun TimeLockButtonWithIcon(
     containerColor: Color = TimeLockTheme.statusColors.statusActive,
     contentColor: Color = TimeLockTheme.statusColors.onStatusActive
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
-        modifier = modifier.defaultMinSize(minHeight = TimeLockTheme.spacing.touchTargetMin),
+        modifier = modifier
+            .pressScale(interactionSource)
+            .defaultMinSize(minHeight = TimeLockTheme.spacing.touchTargetMin),
         enabled = enabled && !isLoading,
         shape = TimeLockTheme.shapes.full,
+        interactionSource = interactionSource,
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor
@@ -99,13 +110,17 @@ fun TimeLockIconButton(
     enabled: Boolean = true,
     content: @Composable () -> Unit
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
     IconButton(
         onClick = onClick,
-        modifier = modifier.defaultMinSize(
-            minWidth = TimeLockTheme.spacing.touchTargetMin,
-            minHeight = TimeLockTheme.spacing.touchTargetMin
-        ),
+        modifier = modifier
+            .pressScale(interactionSource)
+            .defaultMinSize(
+                minWidth = TimeLockTheme.spacing.touchTargetMin,
+                minHeight = TimeLockTheme.spacing.touchTargetMin
+            ),
         enabled = enabled,
+        interactionSource = interactionSource,
         content = content
     )
 }
