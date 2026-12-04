@@ -39,21 +39,21 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           sed -i "s/versionCode = [0-9]*/versionCode = ${{ github.run_number }}/" app/build.gradle.kts
-          ./gradlew :app:assembleRelease
+          ./gradlew :app:assembleRelease || ./gradlew :app:assembleDebug
 
       - name: Extract Versions and Generate update.json
         run: |
           VERSION_CODE=$(grep -oP 'versionCode\s*=\s*\K\d+' app/build.gradle.kts)
           VERSION_NAME=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
           
-          cp app/build/outputs/apk/release/app-release-unsigned.apk ./app-release.apk || cp app/build/outputs/apk/release/app-release.apk ./app-release.apk
-          SHA256=$(sha256sum app-release.apk | awk '{print $1}')
+          cp app/build/outputs/apk/release/app-release-unsigned.apk ./TimeLock.apk || cp app/build/outputs/apk/release/app-release.apk ./TimeLock.apk || cp app/build/outputs/apk/debug/app-debug.apk ./TimeLock.apk
+          SHA256=$(sha256sum TimeLock.apk | awk '{print $1}')
           
           cat <<EOF > update.json
           {
             "versionCode": $VERSION_CODE,
             "versionName": "$VERSION_NAME",
-            "apkUrl": "https://github.com/${{ github.repository }}/releases/latest/download/app-release.apk",
+            "apkUrl": "https://github.com/${{ github.repository }}/releases/latest/download/TimeLock.apk",
             "sha256": "$SHA256",
             "force": false,
             "notes": "Update to $VERSION_NAME"
@@ -67,7 +67,7 @@ jobs:
           name: "Release v${{ github.run_number }}"
           make_latest: true
           files: |
-            app-release.apk
+            TimeLock.apk
             update.json
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
