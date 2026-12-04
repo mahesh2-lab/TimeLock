@@ -62,4 +62,17 @@ class TimeLockApiClientTest {
 
         assertNull(pairRecord.partnerName)
     }
+
+    @Test
+    fun testUnpairResponseDataClass() {
+        val response = com.heymahesh.timelock.data.network.UnpairResponse(
+            status = "unpaired",
+            pairId = "pair_100",
+            unpairedAt = "2026-12-04T12:00:00Z"
+        )
+
+        assertEquals("unpaired", response.status)
+        assertEquals("pair_100", response.pairId)
+        assertEquals("2026-12-04T12:00:00Z", response.unpairedAt)
+    }
 }

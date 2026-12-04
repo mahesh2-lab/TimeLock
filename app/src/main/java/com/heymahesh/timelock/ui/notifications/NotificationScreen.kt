@@ -64,6 +64,7 @@ fun NotificationScreen(
     NotificationContent(
         uiState = uiState,
         onBackClick = onBackClick,
+        onFilterChange = { filter -> viewModel.setFilter(filter) },
         onApprove = { id -> viewModel.approveRequest(id) },
         onDeny = { id -> viewModel.denyRequest(id) },
         onRefresh = { viewModel.loadRequests() }
@@ -75,14 +76,24 @@ fun NotificationScreen(
 fun NotificationContent(
     uiState: NotificationUiState,
     onBackClick: () -> Unit = {},
+    onFilterChange: (String) -> Unit = {},
     onApprove: (String) -> Unit = {},
     onDeny: (String) -> Unit = {},
     onRefresh: () -> Unit = {}
 ) {
+    val filteredRequests = remember(uiState.requests, uiState.selectedFilter) {
+        when (uiState.selectedFilter) {
+            "PENDING" -> uiState.requests.filter { it.status == "pending" }
+            "APPROVED" -> uiState.requests.filter { it.status == "approved" }
+            "DENIED" -> uiState.requests.filter { it.status == "denied" }
+            else -> uiState.requests
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text(text = "Notifications & Requests", style = TimeLockTheme.typography.titleLg) },
+                title = { Text(text = "Notifications", style = TimeLockTheme.typography.titleLg) },
                 navigationIcon = {
                     IconButton(onClick = onBackClick) {
                         Icon(imageVector = Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -103,61 +114,78 @@ fun NotificationContent(
                 .padding(horizontal = TimeLockTheme.spacing.pageMargin),
             maxWidth = 600.dp
         ) {
-            if (uiState.isLoading && uiState.requests.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Filter Pills Row
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = TimeLockTheme.spacing.gutterSm),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    CircularProgressIndicator(color = TimeLockTheme.statusColors.statusActive)
-                }
-            } else if (uiState.requests.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            imageVector = Icons.Default.Notifications,
-                            contentDescription = null,
-                            modifier = Modifier.size(48.dp),
-                            tint = TimeLockTheme.statusColors.statusPaused
-                        )
-                        Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
-                        Text(
-                            text = "No time requests yet",
-                            style = TimeLockTheme.typography.titleLg,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = "Time requests from your partner will appear here.",
-                            style = TimeLockTheme.typography.bodyMd,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                    val filters = listOf("ALL" to "All", "PENDING" to "Pending", "APPROVED" to "Approved", "DENIED" to "Denied")
+                    filters.forEach { (key, label) ->
+                        val isSelected = uiState.selectedFilter == key
+                        androidx.compose.material3.FilterChip(
+                            selected = isSelected,
+                            onClick = { onFilterChange(key) },
+                            label = { Text(label, style = TimeLockTheme.typography.labelSm) },
+                            shape = TimeLockTheme.shapes.full
                         )
                     }
                 }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(TimeLockTheme.spacing.gutterMd)
-                ) {
-                    item {
-                        Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
-                    }
 
-                    items(
-                        items = uiState.requests,
-                        key = { it.id }
-                    ) { req ->
-                        RequestCardItem(
-                            request = req,
-                            onApprove = { onApprove(req.id) },
-                            onDeny = { onDeny(req.id) }
-                        )
+                if (uiState.isLoading && uiState.requests.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(color = TimeLockTheme.statusColors.statusActive)
                     }
+                } else if (filteredRequests.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                imageVector = Icons.Default.Notifications,
+                                contentDescription = null,
+                                modifier = Modifier.size(48.dp),
+                                tint = TimeLockTheme.statusColors.statusPaused
+                            )
+                            Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
+                            Text(
+                                text = "No records found",
+                                style = TimeLockTheme.typography.titleLg,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "Time requests and records from both partners appear here.",
+                                style = TimeLockTheme.typography.bodyMd,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(TimeLockTheme.spacing.gutterMd)
+                    ) {
+                        items(
+                            items = filteredRequests,
+                            key = { it.id }
+                        ) { req ->
+                            RequestCardItem(
+                                request = req,
+                                onApprove = { onApprove(req.id) },
+                                onDeny = { onDeny(req.id) }
+                            )
+                        }
 
-                    item {
-                        Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
+                        item {
+                            Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
+                        }
                     }
                 }
             }

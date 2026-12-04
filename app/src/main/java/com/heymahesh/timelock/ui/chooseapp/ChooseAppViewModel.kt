@@ -37,13 +37,15 @@ class ChooseAppViewModel : ViewModel() {
     private val searchQuery = MutableStateFlow("")
     private val showSystemApps = MutableStateFlow(false)
     private val installedApps = MutableStateFlow<List<InstalledAppItem>>(emptyList())
+    private val isFetchingApps = MutableStateFlow(true)
 
     val uiState: StateFlow<ChooseAppUiState> = combine(
         installedApps,
         searchQuery,
         showSystemApps,
-        appLimitRepo.getAllLimits()
-    ) { apps, query, showSystem, existingLimits ->
+        appLimitRepo.getAllLimits(),
+        isFetchingApps
+    ) { apps, query, showSystem, existingLimits, fetching ->
         val limitedPackages = existingLimits.map { it.packageName }.toSet()
         val trimmedQuery = query.trim()
 
@@ -69,7 +71,7 @@ class ChooseAppViewModel : ViewModel() {
             apps = filteredApps,
             searchQuery = query,
             showSystemApps = showSystem,
-            isLoading = false
+            isLoading = fetching
         )
     }.stateIn(
         scope = viewModelScope,
@@ -78,9 +80,13 @@ class ChooseAppViewModel : ViewModel() {
     )
 
     fun loadInstalledApps(context: Context) {
-        if (installedApps.value.isNotEmpty()) return
+        if (installedApps.value.isNotEmpty()) {
+            isFetchingApps.value = false
+            return
+        }
 
         viewModelScope.launch {
+            isFetchingApps.value = true
             val rawApps = withContext(Dispatchers.IO) {
                 val pm = context.packageManager
 
@@ -110,6 +116,7 @@ class ChooseAppViewModel : ViewModel() {
                     .toList()
             }
             installedApps.value = rawApps
+            isFetchingApps.value = false
         }
     }
 

@@ -7,10 +7,10 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -49,6 +49,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.HourglassTop
 import androidx.compose.material.icons.filled.Image
@@ -224,7 +225,19 @@ fun AddFriendContent(
                     .padding(bottom = TimeLockTheme.spacing.gutterLg),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (uiState.hasConnectedPartner && !uiState.isEditingPartner) {
+                if (uiState.isInitializing) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(300.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator(
+                            color = TimeLockTheme.statusColors.statusActive,
+                            strokeWidth = 3.dp
+                        )
+                    }
+                } else if (uiState.hasConnectedPartner && !uiState.isEditingPartner) {
                     ConnectedPartnerCard(
                         uiState = uiState,
                         onViewMyCode = {
@@ -543,15 +556,17 @@ private fun ConnectedPartnerCard(
     val context = LocalContext.current
 
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 32.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // 1. Top Mint Hero Card
+        // 1. Hero Profile Card
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(28.dp))
-                .background(Color(0xFFE4F3EC))
+                .background(TimeLockTheme.statusColors.statusActiveContainer.copy(alpha = 0.4f))
                 .padding(vertical = TimeLockTheme.spacing.gutterLg, horizontal = TimeLockTheme.spacing.gutterMd),
             contentAlignment = Alignment.Center
         ) {
@@ -559,28 +574,28 @@ private fun ConnectedPartnerCard(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                // Dual-Circle Badge Graphic with Initial
+                // Avatar Badge Graphic with Initial
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier.size(80.dp)
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(72.dp)
+                            .size(76.dp)
                             .clip(CircleShape)
-                            .background(Color.White.copy(alpha = 0.8f))
+                            .background(MaterialTheme.colorScheme.surface)
                     )
                     Box(
                         modifier = Modifier
-                            .size(64.dp)
+                            .size(68.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF1B6245)),
+                            .background(TimeLockTheme.statusColors.statusActive),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = initial,
                             style = TimeLockTheme.typography.headlineLgMobile,
-                            color = Color.White,
+                            color = TimeLockTheme.statusColors.onStatusActive,
                             fontWeight = FontWeight.Bold
                         )
                     }
@@ -588,26 +603,26 @@ private fun ConnectedPartnerCard(
 
                 Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
 
-                // Pill Badge: Partner Connected
+                // Connection Status Pill
                 Box(
                     modifier = Modifier
                         .clip(CircleShape)
-                        .background(Color(0xFF1B6245))
+                        .background(TimeLockTheme.statusColors.statusActive)
                         .padding(horizontal = 14.dp, vertical = 6.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(14.dp)
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(Color.White)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = "Partner Connected",
                             style = TimeLockTheme.typography.labelLg,
-                            color = Color.White,
+                            color = TimeLockTheme.statusColors.onStatusActive,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -619,9 +634,9 @@ private fun ConnectedPartnerCard(
                 Text(
                     text = name,
                     style = TimeLockTheme.typography.headlineLgMobile,
-                    color = Color(0xFF123B2A),
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 32.sp,
+                    fontSize = 30.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -638,8 +653,8 @@ private fun ConnectedPartnerCard(
                 .defaultMinSize(minHeight = 56.dp),
             shape = CircleShape,
             colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFF1B6245),
-                contentColor = Color.White
+                containerColor = TimeLockTheme.statusColors.statusActive,
+                contentColor = TimeLockTheme.statusColors.onStatusActive
             )
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -657,9 +672,9 @@ private fun ConnectedPartnerCard(
             }
         }
 
-        Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterMd))
+        Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
 
-        // 3. Secondary Actions Grid (2 Light Mint Cards)
+        // 3. Secondary Actions Grid (View Code / Change Partner)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(TimeLockTheme.spacing.gutterSm)
@@ -668,7 +683,8 @@ private fun ConnectedPartnerCard(
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(20.dp))
-                    .background(Color(0xFFD8EFE3))
+                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
                     .clickable { onViewMyCode() }
                     .padding(vertical = TimeLockTheme.spacing.gutterLg, horizontal = TimeLockTheme.spacing.gutterSm),
                 contentAlignment = Alignment.Center
@@ -677,14 +693,14 @@ private fun ConnectedPartnerCard(
                     Icon(
                         imageVector = Icons.Default.Share,
                         contentDescription = null,
-                        tint = Color(0xFF123B2A),
-                        modifier = Modifier.size(28.dp)
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(24.dp)
                     )
                     Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
                     Text(
                         text = "View My QR & Share",
-                        style = TimeLockTheme.typography.titleMd,
-                        color = Color(0xFF123B2A),
+                        style = TimeLockTheme.typography.labelLg,
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center
                     )
@@ -695,7 +711,8 @@ private fun ConnectedPartnerCard(
                 modifier = Modifier
                     .weight(1f)
                     .clip(RoundedCornerShape(20.dp))
-                    .background(Color(0xFFD8EFE3))
+                    .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                    .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f), RoundedCornerShape(20.dp))
                     .clickable { onEditPartner() }
                     .padding(vertical = TimeLockTheme.spacing.gutterLg, horizontal = TimeLockTheme.spacing.gutterSm),
                 contentAlignment = Alignment.Center
@@ -704,14 +721,14 @@ private fun ConnectedPartnerCard(
                     Icon(
                         imageVector = Icons.Default.QrCodeScanner,
                         contentDescription = null,
-                        tint = Color(0xFF123B2A),
-                        modifier = Modifier.size(28.dp)
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(24.dp)
                     )
                     Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
                     Text(
                         text = "Change Partner",
-                        style = TimeLockTheme.typography.titleMd,
-                        color = Color(0xFF123B2A),
+                        style = TimeLockTheme.typography.labelLg,
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center
                     )
@@ -721,7 +738,7 @@ private fun ConnectedPartnerCard(
 
         Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
 
-        // 4. Quick Pings Section
+        // 4. Quick Ping Chips
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(TimeLockTheme.spacing.gutterSm)
@@ -732,8 +749,7 @@ private fun ConnectedPartnerCard(
                     modifier = Modifier
                         .weight(1f)
                         .clip(CircleShape)
-                        .background(Color.White)
-                        .border(1.dp, Color(0xFFD1D5DB), CircleShape)
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                         .clickable { onPingWithMessage(preset) }
                         .padding(vertical = 12.dp, horizontal = 8.dp),
                     contentAlignment = Alignment.Center
@@ -741,7 +757,7 @@ private fun ConnectedPartnerCard(
                     Text(
                         text = preset,
                         style = TimeLockTheme.typography.labelLg,
-                        color = Color(0xFF111827),
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -752,12 +768,13 @@ private fun ConnectedPartnerCard(
 
         Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
 
-        // 5. Notification Toggle Tonal Row
+        // 5. Notification Preferences Row
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(20.dp))
-                .background(Color(0xFFE8F3EE))
+                .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f), RoundedCornerShape(20.dp))
                 .padding(horizontal = TimeLockTheme.spacing.gutterMd, vertical = TimeLockTheme.spacing.gutterSm)
         ) {
             Row(
@@ -772,14 +789,14 @@ private fun ConnectedPartnerCard(
                     Icon(
                         imageVector = Icons.Default.NotificationsActive,
                         contentDescription = null,
-                        tint = Color(0xFF1B6245),
-                        modifier = Modifier.size(22.dp)
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp)
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
                         text = "Notify me when $name pings",
                         style = TimeLockTheme.typography.titleMd,
-                        color = Color(0xFF111827),
+                        color = MaterialTheme.colorScheme.onSurface,
                         fontWeight = FontWeight.Medium,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -791,9 +808,180 @@ private fun ConnectedPartnerCard(
                     onCheckedChange = onToggleNotifyOnPing,
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = Color.White,
-                        checkedTrackColor = Color(0xFF1B6245)
+                        checkedTrackColor = TimeLockTheme.statusColors.statusActive
                     )
                 )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
+
+        // 6. Partner Request Summation Bento Grid Card
+        TimeLockCard(
+            modifier = Modifier.fillMaxWidth(),
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        ) {
+            Column(modifier = Modifier.fillMaxWidth().padding(TimeLockTheme.spacing.gutterSm)) {
+                Text(
+                    text = "Request Activity Summary",
+                    style = TimeLockTheme.typography.titleLg,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "Overview of all extra time requests between you and $name",
+                    style = TimeLockTheme.typography.bodyMd,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterMd))
+
+                // Bento 2x2 Grid
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(TimeLockTheme.spacing.gutterSm)
+                ) {
+                    // Box 1: Requested
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .padding(14.dp)
+                    ) {
+                        Column {
+                            Text(
+                                text = "REQUESTED",
+                                style = TimeLockTheme.typography.labelSm,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "${uiState.totalMinutesRequested}m",
+                                style = TimeLockTheme.typography.titleLg,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 22.sp
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "${uiState.totalRequestsCount} total requests",
+                                style = TimeLockTheme.typography.labelSm,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+
+                    // Box 2: Granted
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .padding(14.dp)
+                    ) {
+                        Column {
+                            Text(
+                                text = "GRANTED",
+                                style = TimeLockTheme.typography.labelSm,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "${uiState.totalMinutesGranted}m",
+                                style = TimeLockTheme.typography.titleLg,
+                                color = TimeLockTheme.statusColors.statusActive,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 22.sp
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "${uiState.timesHelped} approved",
+                                style = TimeLockTheme.typography.labelSm,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(TimeLockTheme.spacing.gutterSm)
+                ) {
+                    // Box 3: Approved
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(TimeLockTheme.statusColors.statusActiveContainer)
+                            .padding(14.dp)
+                    ) {
+                        Column {
+                            Text(
+                                text = "APPROVED",
+                                style = TimeLockTheme.typography.labelSm,
+                                color = TimeLockTheme.statusColors.onStatusActiveContainer,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = TimeLockTheme.statusColors.onStatusActiveContainer,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = uiState.timesHelped.toString(),
+                                    style = TimeLockTheme.typography.titleLg,
+                                    color = TimeLockTheme.statusColors.onStatusActiveContainer,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 20.sp
+                                )
+                            }
+                        }
+                    }
+
+                    // Box 4: Denied
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(TimeLockTheme.statusColors.statusBlockedContainer)
+                            .padding(14.dp)
+                    ) {
+                        Column {
+                            Text(
+                                text = "DENIED",
+                                style = TimeLockTheme.typography.labelSm,
+                                color = TimeLockTheme.statusColors.onStatusBlockedContainer,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = null,
+                                    tint = TimeLockTheme.statusColors.onStatusBlockedContainer,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = uiState.requestsDenied.toString(),
+                                    style = TimeLockTheme.typography.titleLg,
+                                    color = TimeLockTheme.statusColors.onStatusBlockedContainer,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 20.sp
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
 
@@ -922,92 +1110,130 @@ private fun ConnectedPartnerCard(
             }
         }
 
-        Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
+        Spacer(modifier = Modifier.height(32.dp))
 
-        // 6. Press and Hold to Remove Section with Progressive Background & Loading
+        // 7. Press and Hold to Remove Section with Generous Padding & Loading State
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 16.dp, bottom = 24.dp)
         ) {
             Text(
                 text = "Press and hold to remove partner",
                 style = TimeLockTheme.typography.labelSm,
-                color = Color(0xFF6B7280)
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             var isHolding by remember { mutableStateOf(false) }
+            val holdProgress = remember { Animatable(0f) }
 
-            val animatedProgress by animateFloatAsState(
-                targetValue = if (isHolding) 1f else 0f,
-                animationSpec = if (isHolding) tween(durationMillis = 1500, easing = LinearEasing) else tween(durationMillis = 150),
-                label = "HoldToConfirmProgress"
-            )
-
-            LaunchedEffect(animatedProgress) {
-                if (animatedProgress >= 1f && isHolding) {
-                    isHolding = false
-                    onDisconnectPartner()
+            LaunchedEffect(isHolding, uiState.isBusy) {
+                if (isHolding && !uiState.isBusy) {
+                    holdProgress.animateTo(
+                        targetValue = 1f,
+                        animationSpec = tween(durationMillis = 1500, easing = LinearEasing)
+                    )
+                    if (holdProgress.value >= 1f) {
+                        onDisconnectPartner()
+                    }
+                } else {
+                    holdProgress.animateTo(
+                        targetValue = 0f,
+                        animationSpec = tween(durationMillis = 150)
+                    )
                 }
             }
+
+            val currentProgress = holdProgress.value
 
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFFFEE4E2))
-                    .pointerInput(Unit) {
-                        detectTapGestures(
-                            onPress = {
-                                isHolding = true
-                                tryAwaitRelease()
-                                isHolding = false
+                    .background(TimeLockTheme.statusColors.statusBlockedContainer)
+                    .then(
+                        if (!uiState.isBusy) {
+                            Modifier.pointerInput(Unit) {
+                                detectTapGestures(
+                                    onPress = {
+                                        isHolding = true
+                                        tryAwaitRelease()
+                                        isHolding = false
+                                    }
+                                )
                             }
-                        )
-                    },
+                        } else Modifier
+                    ),
                 contentAlignment = Alignment.Center
             ) {
                 // Progressive background fill from left to right
                 Box(
                     modifier = Modifier
                         .fillMaxHeight()
-                        .fillMaxWidth(animatedProgress)
+                        .fillMaxWidth(if (uiState.isBusy) 1f else currentProgress)
                         .align(Alignment.CenterStart)
-                        .background(Color(0xFFFECDCA))
+                        .background(TimeLockTheme.statusColors.statusBlocked.copy(alpha = 0.25f))
                 )
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
-                    if (animatedProgress > 0f) {
+                    if (uiState.isBusy) {
                         CircularProgressIndicator(
-                            progress = { animatedProgress },
                             modifier = Modifier.size(20.dp),
-                            color = Color(0xFFB42318),
-                            trackColor = Color(0xFFFEE4E2),
+                            color = TimeLockTheme.statusColors.onStatusBlockedContainer,
                             strokeWidth = 2.5.dp
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                    } else {
-                        Icon(
-                            imageVector = Icons.Default.PersonRemove,
-                            contentDescription = "Remove Partner",
-                            tint = Color(0xFFB42318),
-                            modifier = Modifier.size(20.dp)
+                        Text(
+                            text = "Removing Partner...",
+                            style = TimeLockTheme.typography.titleMd,
+                            color = TimeLockTheme.statusColors.onStatusBlockedContainer,
+                            fontWeight = FontWeight.Bold
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
-                    }
+                    } else {
+                        if (currentProgress > 0f) {
+                            CircularProgressIndicator(
+                                progress = { currentProgress },
+                                modifier = Modifier.size(20.dp),
+                                color = TimeLockTheme.statusColors.onStatusBlockedContainer,
+                                trackColor = TimeLockTheme.statusColors.statusBlockedContainer,
+                                strokeWidth = 2.5.dp
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                        } else {
+                            Icon(
+                                imageVector = Icons.Default.PersonRemove,
+                                contentDescription = "Remove Partner",
+                                tint = TimeLockTheme.statusColors.onStatusBlockedContainer,
+                                modifier = Modifier.size(20.dp)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
 
-                    Text(
-                        text = "Remove Partner",
-                        style = TimeLockTheme.typography.titleMd,
-                        color = Color(0xFFB42318),
-                        fontWeight = FontWeight.Bold
-                    )
+                        Text(
+                            text = "Remove Partner",
+                            style = TimeLockTheme.typography.titleMd,
+                            color = TimeLockTheme.statusColors.onStatusBlockedContainer,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
                 }
+            }
+
+            if (uiState.shareError != null) {
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
+                Text(
+                    text = uiState.shareError,
+                    style = TimeLockTheme.typography.bodyMd,
+                    color = TimeLockTheme.statusColors.statusBlocked,
+                    textAlign = TextAlign.Center
+                )
             }
         }
     }

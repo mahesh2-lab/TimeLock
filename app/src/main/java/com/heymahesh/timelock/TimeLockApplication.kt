@@ -9,6 +9,7 @@ import com.heymahesh.timelock.data.repository.AppLimitRepository
 import com.heymahesh.timelock.data.repository.DailyUsageRepository
 import com.heymahesh.timelock.data.repository.FriendRepository
 import com.heymahesh.timelock.data.repository.SettingsRepository
+import com.heymahesh.timelock.data.repository.TimeRequestRepository
 
 class TimeLockApplication : Application() {
 
@@ -33,6 +34,9 @@ class TimeLockApplication : Application() {
     lateinit var friendRepository: FriendRepository
         private set
 
+    lateinit var timeRequestRepository: TimeRequestRepository
+        private set
+
     override fun onCreate() {
         super.onCreate()
         instance = this
@@ -50,6 +54,7 @@ class TimeLockApplication : Application() {
         dailyUsageRepository = DailyUsageRepository(database.dailyUsageDao())
         settingsRepository = SettingsRepository(settingsDataStore)
         friendRepository = FriendRepository(database.friendDao())
+        timeRequestRepository = TimeRequestRepository(database.timeRequestDao())
     }
 
     companion object {

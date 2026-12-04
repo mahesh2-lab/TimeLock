@@ -3,7 +3,10 @@ package com.heymahesh.timelock.ui.setlimit
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.drawable.Drawable
+import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -134,6 +137,7 @@ fun SetLimitContent(
     val iconBitmap = remember(appIcon, iconSizePx) { appIcon?.toBitmap(iconSizePx, iconSizePx)?.asImageBitmap() }
 
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var showRequestExtraTime by remember { mutableStateOf(false) }
 
     if (showDeleteConfirm) {
         AlertDialog(
@@ -150,6 +154,66 @@ fun SetLimitContent(
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteConfirm = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    if (showRequestExtraTime) {
+        val coroutineScope = rememberCoroutineScope()
+        AlertDialog(
+            onDismissRequest = { showRequestExtraTime = false },
+            title = { Text("Request Extra Time", style = TimeLockTheme.typography.titleLg) },
+            text = {
+                Text("Send a request to your partner for extra time on ${uiState.appName}.", style = TimeLockTheme.typography.bodyMd)
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showRequestExtraTime = false
+                    coroutineScope.launch {
+                        val app = com.heymahesh.timelock.TimeLockApplication.instance
+                        val res = com.heymahesh.timelock.data.network.TimeLockApiClient.createTimeRequest(
+                            context = context,
+                            appPackage = packageName,
+                            minutes = 15
+                        )
+                        res.fold(
+                            onSuccess = { req ->
+                                val entity = com.heymahesh.timelock.data.local.entity.TimeRequestEntity(
+                                    id = req.id,
+                                    pairId = req.pairId,
+                                    appPackage = req.appPackage,
+                                    appName = uiState.appName,
+                                    minutes = req.minutes,
+                                    status = req.status,
+                                    isSentByMe = true,
+                                    createdAt = req.createdAt
+                                )
+                                app.timeRequestRepository.saveRequest(entity)
+                                Toast.makeText(context, "15m extra time requested from partner!", Toast.LENGTH_LONG).show()
+                            },
+                            onFailure = { err ->
+                                val entity = com.heymahesh.timelock.data.local.entity.TimeRequestEntity(
+                                    id = java.util.UUID.randomUUID().toString(),
+                                    appPackage = packageName,
+                                    appName = uiState.appName,
+                                    minutes = 15,
+                                    status = "pending",
+                                    isSentByMe = true,
+                                    createdAt = java.time.Instant.now().toString()
+                                )
+                                app.timeRequestRepository.saveRequest(entity)
+                                Toast.makeText(context, "15m request recorded locally!", Toast.LENGTH_LONG).show()
+                            }
+                        )
+                    }
+                }) {
+                    Text("Request 15m")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showRequestExtraTime = false }) {
                     Text("Cancel")
                 }
             }
@@ -477,8 +541,30 @@ fun SetLimitContent(
 
                     Spacer(modifier = Modifier.height(TimeLockTheme.spacing.section))
 
-                    // Delete Button if editing
+                    // Extra Time & Delete Buttons if editing
                     if (uiState.isEditMode) {
+                        Button(
+                            onClick = { showRequestExtraTime = true },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = TimeLockTheme.spacing.touchTargetMin),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = TimeLockTheme.statusColors.statusActiveContainer,
+                                contentColor = TimeLockTheme.statusColors.onStatusActiveContainer
+                            ),
+                            shape = TimeLockTheme.shapes.full
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = "Request Extra Time",
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(TimeLockTheme.spacing.gutterSm))
+                            Text(text = "Request extra time from partner", style = TimeLockTheme.typography.labelLg)
+                        }
+
+                        Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterMd))
+
                         OutlinedButton(
                             onClick = { showDeleteConfirm = true },
                             modifier = Modifier

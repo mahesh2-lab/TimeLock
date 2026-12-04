@@ -377,6 +377,7 @@ fun BlockScreen(
             onDismiss = { showRequestDialog = false },
             onRequestSent = { minutes, reason ->
                 coroutineScope.launch {
+                    val app = com.heymahesh.timelock.TimeLockApplication.instance
                     val res = com.heymahesh.timelock.data.network.TimeLockApiClient.createTimeRequest(
                         context = context,
                         appPackage = packageName,
@@ -384,11 +385,36 @@ fun BlockScreen(
                         reason = reason
                     )
                     res.fold(
-                        onSuccess = {
+                        onSuccess = { req ->
+                            val entity = com.heymahesh.timelock.data.local.entity.TimeRequestEntity(
+                                id = req.id,
+                                pairId = req.pairId,
+                                appPackage = req.appPackage,
+                                appName = appName,
+                                minutes = req.minutes,
+                                approvedMinutes = req.approvedMinutes,
+                                reason = req.reason,
+                                status = req.status,
+                                isSentByMe = true,
+                                createdAt = req.createdAt,
+                                decidedAt = req.decidedAt
+                            )
+                            app.timeRequestRepository.saveRequest(entity)
                             Toast.makeText(context, "Request sent to ${personalization.friendName.ifBlank { "your partner" }}!", Toast.LENGTH_LONG).show()
                         },
                         onFailure = { err ->
-                            Toast.makeText(context, err.message ?: "Could not send request.", Toast.LENGTH_SHORT).show()
+                            val localEntity = com.heymahesh.timelock.data.local.entity.TimeRequestEntity(
+                                id = java.util.UUID.randomUUID().toString(),
+                                appPackage = packageName,
+                                appName = appName,
+                                minutes = minutes,
+                                reason = reason,
+                                status = "pending",
+                                isSentByMe = true,
+                                createdAt = java.time.Instant.now().toString()
+                            )
+                            app.timeRequestRepository.saveRequest(localEntity)
+                            Toast.makeText(context, "Request recorded locally (${err.message ?: "Server offline"})", Toast.LENGTH_LONG).show()
                         }
                     )
                 }

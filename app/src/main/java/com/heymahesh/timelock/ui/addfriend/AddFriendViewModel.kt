@@ -31,6 +31,7 @@ enum class AddFriendMode {
 }
 
 data class AddFriendUiState(
+    val isInitializing: Boolean = true,
     val mode: AddFriendMode = AddFriendMode.SHARE,
     val userName: String = "",
     val deviceId: String = "",
@@ -51,9 +52,12 @@ data class AddFriendUiState(
     val isSuccess: Boolean = false,
     val connectedFriend: FriendQrData? = null,
     val pendingRequests: List<RequestRecord> = emptyList(),
+    val totalRequestsCount: Int = 0,
+    val totalMinutesRequested: Int = 0,
     val timesHelped: Int = 0,
     val totalMinutesGranted: Int = 0,
     val requestsHandled: Int = 0,
+    val requestsDenied: Int = 0,
     val notifyOnPing: Boolean = true
 ) {
     val hasConnectedPartner: Boolean
@@ -64,6 +68,7 @@ class AddFriendViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val dataStore = PersonalizationDataStore(application)
     private val friendRepository = TimeLockApplication.instance.friendRepository
+    private val timeRequestRepository = TimeLockApplication.instance.timeRequestRepository
 
     private val _uiState = MutableStateFlow(AddFriendUiState())
     val uiState: StateFlow<AddFriendUiState> = _uiState.asStateFlow()
@@ -74,6 +79,43 @@ class AddFriendViewModel(application: Application) : AndroidViewModel(applicatio
 
     init {
         viewModelScope.launch {
+            timeRequestRepository.allRequestsFlow.collectLatest { entities ->
+                val records = entities.map { entity ->
+                    RequestRecord(
+                        id = entity.id,
+                        pairId = entity.pairId,
+                        appPackage = entity.appPackage,
+                        minutes = entity.minutes,
+                        approvedMinutes = entity.approvedMinutes,
+                        reason = entity.reason,
+                        status = entity.status,
+                        createdAt = entity.createdAt,
+                        decidedAt = entity.decidedAt,
+                        expiresAt = ""
+                    )
+                }
+                val pending = records.filter { it.status == "pending" }
+                val totalCount = records.size
+                val totalMinReq = records.sumOf { it.minutes }
+                val helped = records.count { it.status == "approved" }
+                val minutesGranted = records.filter { it.status == "approved" }.sumOf { it.approvedMinutes ?: it.minutes }
+                val deniedCount = records.count { it.status == "denied" }
+                val handled = records.count { it.status == "approved" || it.status == "denied" }
+
+                _uiState.update {
+                    it.copy(
+                        pendingRequests = pending,
+                        totalRequestsCount = totalCount,
+                        totalMinutesRequested = totalMinReq,
+                        timesHelped = helped,
+                        totalMinutesGranted = minutesGranted,
+                        requestsDenied = deniedCount,
+                        requestsHandled = handled
+                    )
+                }
+            }
+        }
+        viewModelScope.launch {
             friendRepository.getPrimaryFriend().collectLatest { localFriend ->
                 if (localFriend != null && localFriend.status == "active") {
                     _uiState.update { state ->
@@ -82,7 +124,8 @@ class AddFriendViewModel(application: Application) : AndroidViewModel(applicatio
                             savedFriendCode = localFriend.code,
                             isServerPaired = true,
                             isEditingPartner = false,
-                            partnerPushTokenInvalid = localFriend.partnerPushTokenInvalid
+                            partnerPushTokenInvalid = localFriend.partnerPushTokenInvalid,
+                            isInitializing = false
                         )
                     }
                 } else {
@@ -92,7 +135,8 @@ class AddFriendViewModel(application: Application) : AndroidViewModel(applicatio
                             savedFriendName = "",
                             savedFriendCode = "",
                             isServerPaired = false,
-                            isEditingPartner = false
+                            isEditingPartner = false,
+                            isInitializing = false
                         )
                     }
                     if (wasPaired) {
@@ -326,18 +370,22 @@ class AddFriendViewModel(application: Application) : AndroidViewModel(applicatio
             val context = getApplication<Application>()
             val res = TimeLockApiClient.getRequests(context)
             res.onSuccess { list ->
-                val pending = list.filter { it.status == "pending" }
-                val helped = list.count { it.status == "approved" }
-                val minutesGranted = list.filter { it.status == "approved" }.sumOf { it.approvedMinutes ?: it.minutes }
-                val handled = list.count { it.status == "approved" || it.status == "denied" }
-                _uiState.update {
-                    it.copy(
-                        pendingRequests = pending,
-                        timesHelped = helped,
-                        totalMinutesGranted = minutesGranted,
-                        requestsHandled = handled
+                val entities = list.map { req ->
+                    com.heymahesh.timelock.data.local.entity.TimeRequestEntity(
+                        id = req.id,
+                        pairId = req.pairId,
+                        appPackage = req.appPackage,
+                        appName = "",
+                        minutes = req.minutes,
+                        approvedMinutes = req.approvedMinutes,
+                        reason = req.reason,
+                        status = req.status,
+                        isSentByMe = false,
+                        createdAt = req.createdAt,
+                        decidedAt = req.decidedAt
                     )
                 }
+                timeRequestRepository.saveRequests(entities)
             }
         }
     }
@@ -347,7 +395,36 @@ class AddFriendViewModel(application: Application) : AndroidViewModel(applicatio
             val context = getApplication<Application>()
             val res = TimeLockApiClient.approveRequest(context, requestId = requestId, minutes = minutes)
             res.fold(
-                onSuccess = {
+                onSuccess = { (reqRecord, _) ->
+                    val approvedMin = minutes ?: reqRecord.minutes
+                    val entity = com.heymahesh.timelock.data.local.entity.TimeRequestEntity(
+                        id = reqRecord.id,
+                        pairId = reqRecord.pairId,
+                        appPackage = reqRecord.appPackage,
+                        minutes = reqRecord.minutes,
+                        approvedMinutes = approvedMin,
+                        reason = reqRecord.reason,
+                        status = "approved",
+                        createdAt = reqRecord.createdAt,
+                        decidedAt = reqRecord.decidedAt ?: java.time.Instant.now().toString()
+                    )
+                    timeRequestRepository.saveRequest(entity)
+
+                    // Apply extra time to app limit
+                    val appLimitRepo = TimeLockApplication.instance.appLimitRepository
+                    val existingLimit = appLimitRepo.getLimitForPackageSync(reqRecord.appPackage)
+                    if (existingLimit != null) {
+                        val updatedLimit = com.heymahesh.timelock.domain.model.AppLimit(
+                            packageName = existingLimit.packageName,
+                            appName = existingLimit.appName,
+                            dailyLimitMin = existingLimit.dailyLimitMin + approvedMin,
+                            activeDays = existingLimit.activeDays,
+                            enabled = true,
+                            warnEnabled = existingLimit.warnEnabled
+                        )
+                        appLimitRepo.saveLimit(updatedLimit)
+                    }
+
                     fetchPendingRequests()
                     _uiState.update { it.copy(shareError = "Request approved!") }
                 },
@@ -363,7 +440,18 @@ class AddFriendViewModel(application: Application) : AndroidViewModel(applicatio
             val context = getApplication<Application>()
             val res = TimeLockApiClient.denyRequest(context, requestId = requestId)
             res.fold(
-                onSuccess = {
+                onSuccess = { reqRecord ->
+                    val entity = com.heymahesh.timelock.data.local.entity.TimeRequestEntity(
+                        id = reqRecord.id,
+                        pairId = reqRecord.pairId,
+                        appPackage = reqRecord.appPackage,
+                        minutes = reqRecord.minutes,
+                        reason = reqRecord.reason,
+                        status = "denied",
+                        createdAt = reqRecord.createdAt,
+                        decidedAt = reqRecord.decidedAt ?: java.time.Instant.now().toString()
+                    )
+                    timeRequestRepository.saveRequest(entity)
                     fetchPendingRequests()
                     _uiState.update { it.copy(shareError = "Request denied.") }
                 },
@@ -591,18 +679,37 @@ class AddFriendViewModel(application: Application) : AndroidViewModel(applicatio
     fun disconnectPartner() {
         lastScannedRaw = null
         viewModelScope.launch {
-            _uiState.update { it.copy(isBusy = true) }
+            _uiState.update { it.copy(isBusy = true, shareError = null, friendCodeError = null) }
+
+            // 1. Cancel active poll job to prevent race conditions during unpair
+            pollJob?.cancel()
+            pollJob = null
+
             val context = getApplication<Application>()
+            var unpairFailed = false
+            var errorMessage: String? = null
+
             if (_uiState.value.isServerOnline) {
-                TimeLockApiClient.unpair(context)
+                val result = TimeLockApiClient.unpair(context)
+                result.onFailure { err ->
+                    if (err is ApiException && err.errorCode == "UNPAIR_COOLDOWN") {
+                        unpairFailed = true
+                        errorMessage = friendlyErrorMessage(err, "Unpair cooldown in effect.")
+                    }
+                }
             }
-            dataStore.updatePersonalization(
-                currentPersonalization.copy(
-                    friendName = "",
-                    friendCode = ""
-                )
-            )
-            friendRepository.clearFriends()
+
+            if (unpairFailed) {
+                _uiState.update {
+                    it.copy(
+                        isBusy = false,
+                        shareError = errorMessage
+                    )
+                }
+                return@launch
+            }
+
+            // 2. Update UI state FIRST so Room flow collector in init sees isServerPaired = false
             _uiState.update {
                 it.copy(
                     isBusy = false,
@@ -617,6 +724,17 @@ class AddFriendViewModel(application: Application) : AndroidViewModel(applicatio
                     mode = AddFriendMode.SHARE
                 )
             }
+
+            // 3. Clear DataStore & local DB
+            dataStore.updatePersonalization(
+                currentPersonalization.copy(
+                    friendName = "",
+                    friendCode = ""
+                )
+            )
+            friendRepository.clearFriends()
+
+            // 4. Generate new pairing code and restart pair status polling
             generatePairingCode()
             startPairStatusPolling()
         }

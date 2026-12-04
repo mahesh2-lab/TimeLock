@@ -195,6 +195,30 @@ fun ChooseAppContent(
                             )
                         }
                     }
+                } else if (uiState.apps.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = "No apps found",
+                                style = TimeLockTheme.typography.titleLg,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = if (uiState.searchQuery.isNotEmpty()) "No matching apps for \"${uiState.searchQuery}\"" else "No applications available",
+                                style = TimeLockTheme.typography.bodyMd,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 } else {
                     BoxWithConstraints(modifier = Modifier.weight(1f)) {
                         val isWide = maxWidth >= 600.dp

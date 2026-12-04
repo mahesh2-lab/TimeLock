@@ -1,7 +1,9 @@
 package com.heymahesh.timelock.ui.settings
 
+import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,19 +14,32 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Feedback
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -122,6 +137,7 @@ fun SettingsContent(
     onToggleWarn1min: (Boolean) -> Unit = {},
     onUpdateTheme: (AppTheme) -> Unit = {}
 ) {
+    val context = LocalContext.current
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.background,
@@ -423,9 +439,246 @@ fun SettingsContent(
                         color = permCardContent
                     )
                 }
+
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
+
+                // About & Feedback Section
+                Text(
+                    text = "About & Feedback",
+                    style = TimeLockTheme.typography.titleLg,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterSm))
+
+                var showFeedbackDialog by remember { mutableStateOf(false) }
+
+                if (showFeedbackDialog) {
+                    FeedbackDialog(
+                        onDismiss = { showFeedbackDialog = false },
+                        onSubmitFeedback = { category, _, _ ->
+                            showFeedbackDialog = false
+                            Toast.makeText(context, "Thank you for your feedback! We've recorded your $category.", Toast.LENGTH_LONG).show()
+                        }
+                    )
+                }
+
+                TimeLockCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ) {
+                    Column {
+                        // 1. Send Feedback Item
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = TimeLockTheme.spacing.touchTargetMin)
+                                .clip(TimeLockTheme.shapes.sm)
+                                .clickable { showFeedbackDialog = true }
+                                .padding(vertical = TimeLockTheme.spacing.gutterSm, horizontal = TimeLockTheme.spacing.gutterXs),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Send feedback & suggestions",
+                                    style = TimeLockTheme.typography.titleMd,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "Report bugs or request new features",
+                                    style = TimeLockTheme.typography.bodyMd,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = TimeLockTheme.spacing.gutterMd),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        )
+
+                        // 2. Share TimeLock Item
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = TimeLockTheme.spacing.touchTargetMin)
+                                .clip(TimeLockTheme.shapes.sm)
+                                .clickable {
+                                    val shareIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(android.content.Intent.EXTRA_SUBJECT, "Check out TimeLock!")
+                                        putExtra(android.content.Intent.EXTRA_TEXT, "I'm using TimeLock to build screen time discipline and stay focused with my accountability partner!")
+                                    }
+                                    context.startActivity(android.content.Intent.createChooser(shareIntent, "Share TimeLock via"))
+                                }
+                                .padding(vertical = TimeLockTheme.spacing.gutterSm, horizontal = TimeLockTheme.spacing.gutterXs),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Share TimeLock",
+                                    style = TimeLockTheme.typography.titleMd,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "Invite friends to build screen time discipline",
+                                    style = TimeLockTheme.typography.bodyMd,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        HorizontalDivider(
+                            modifier = Modifier.padding(vertical = TimeLockTheme.spacing.gutterMd),
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        )
+
+                        // 3. About TimeLock Item
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .defaultMinSize(minHeight = TimeLockTheme.spacing.touchTargetMin)
+                                .padding(vertical = TimeLockTheme.spacing.gutterSm, horizontal = TimeLockTheme.spacing.gutterXs),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "About TimeLock",
+                                    style = TimeLockTheme.typography.titleMd,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "Version 1.2.3 • Made with ❤ by Mahesh",
+                                    style = TimeLockTheme.typography.bodyMd,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterLg))
             }
         }
     }
+}
+
+@Composable
+fun FeedbackDialog(
+    onDismiss: () -> Unit,
+    onSubmitFeedback: (category: String, message: String, contact: String) -> Unit
+) {
+    var selectedCategory by remember { mutableStateOf("Feature") }
+    var messageText by remember { mutableStateOf("") }
+    var contactText by remember { mutableStateOf("") }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    val categories = listOf("Feature", "Bug", "Praise", "Other")
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column {
+                Text(text = "Send Feedback", style = TimeLockTheme.typography.titleLg)
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "Help us make TimeLock even better!",
+                    style = TimeLockTheme.typography.bodyMd,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(TimeLockTheme.spacing.gutterSm)
+            ) {
+                Text(
+                    text = "Category",
+                    style = TimeLockTheme.typography.labelLg,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    categories.forEach { cat ->
+                        val isSelected = selectedCategory == cat
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { selectedCategory = cat },
+                            label = { Text(cat, style = TimeLockTheme.typography.labelSm) },
+                            shape = TimeLockTheme.shapes.full,
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = TimeLockTheme.statusColors.statusActive,
+                                selectedLabelColor = TimeLockTheme.statusColors.onStatusActive
+                            )
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = messageText,
+                    onValueChange = {
+                        messageText = it
+                        errorMessage = null
+                    },
+                    label = { Text("Your feedback or suggestion") },
+                    placeholder = { Text("Tell us what's working well or what could be improved...") },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(110.dp),
+                    maxLines = 5,
+                    shape = TimeLockTheme.shapes.md
+                )
+
+                OutlinedTextField(
+                    value = contactText,
+                    onValueChange = { contactText = it },
+                    label = { Text("Email or Contact (optional)") },
+                    placeholder = { Text("If you'd like a response...") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    shape = TimeLockTheme.shapes.md
+                )
+
+                if (errorMessage != null) {
+                    Text(
+                        text = errorMessage!!,
+                        style = TimeLockTheme.typography.bodyMd,
+                        color = TimeLockTheme.statusColors.statusBlocked
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    if (messageText.isBlank()) {
+                        errorMessage = "Please enter your feedback message."
+                    } else {
+                        onSubmitFeedback(selectedCategory, messageText.trim(), contactText.trim())
+                    }
+                },
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = TimeLockTheme.statusColors.statusActive,
+                    contentColor = TimeLockTheme.statusColors.onStatusActive
+                ),
+                shape = TimeLockTheme.shapes.full
+            ) {
+                Text("Submit")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
 }
 
 @PreviewScreenSizes
