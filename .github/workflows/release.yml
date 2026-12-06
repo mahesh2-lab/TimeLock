@@ -39,6 +39,7 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           sed -i "s/versionCode = [0-9]*/versionCode = ${{ github.run_number }}/" app/build.gradle.kts
+          sed -i "s/versionName = \"[^\"]*\"/versionName = \"1.0.${{ github.run_number }}\"/" app/build.gradle.kts
           ./gradlew :app:assembleRelease || ./gradlew :app:assembleDebug
 
       - name: Extract Versions and Generate update.json
@@ -46,7 +47,7 @@ jobs:
           VERSION_CODE=$(grep -oP 'versionCode\s*=\s*\K\d+' app/build.gradle.kts)
           VERSION_NAME=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
           
-          cp app/build/outputs/apk/release/app-release-unsigned.apk ./TimeLock.apk || cp app/build/outputs/apk/release/app-release.apk ./TimeLock.apk || cp app/build/outputs/apk/debug/app-debug.apk ./TimeLock.apk
+          cp app/build/outputs/apk/release/app-release.apk ./TimeLock.apk || cp app/build/outputs/apk/release/app-release-unsigned.apk ./TimeLock.apk || cp app/build/outputs/apk/debug/app-debug.apk ./TimeLock.apk
           SHA256=$(sha256sum TimeLock.apk | awk '{print $1}')
           
           cat <<EOF > update.json

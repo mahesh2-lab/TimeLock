@@ -45,7 +45,7 @@ class TimeLockApplication : Application() {
             this,
             TimeLockDatabase::class.java,
             "timelock_db"
-        ).fallbackToDestructiveMigration().build()
+        ).fallbackToDestructiveMigration(true).build()
 
         settingsDataStore = SettingsDataStore(this)
         personalizationDataStore = PersonalizationDataStore(this)

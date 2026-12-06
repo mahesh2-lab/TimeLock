@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.util.Log
+import java.io.File
 
 class InstallResultReceiver : BroadcastReceiver() {
     companion object {
@@ -12,10 +13,11 @@ class InstallResultReceiver : BroadcastReceiver() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == ACTION_INSTALL_COMPLETE) {
+        if (intent.action == ACTION_INSTALL_COMPLETE || intent.action == "${context.packageName}.INSTALL_COMPLETE") {
             val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
             val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
-            
+            val apkPath = intent.getStringExtra("apk_path")
+
             when (status) {
                 PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                     val confirmationIntent = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
@@ -33,7 +35,13 @@ class InstallResultReceiver : BroadcastReceiver() {
                     Log.d("Update", "Install succeeded!")
                 }
                 else -> {
-                    Log.e("Update", "Install failed: $status, $message")
+                    Log.e("Update", "PackageInstaller failed status=$status: $message. Fallback to Intent installer...")
+                    if (!apkPath.isNullOrBlank()) {
+                        val apkFile = File(apkPath)
+                        if (apkFile.exists()) {
+                            ApkInstaller.installViaIntent(context, apkFile)
+                        }
+                    }
                 }
             }
         }

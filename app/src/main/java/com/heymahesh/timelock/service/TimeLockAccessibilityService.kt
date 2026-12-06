@@ -112,6 +112,9 @@ class TimeLockAccessibilityService : AccessibilityService() {
     private fun startTrackingTicker(packageName: String, limitMs: Long, settings: Settings) {
         trackingJob?.cancel()
         trackingJob = serviceScope.launch(Dispatchers.Default) {
+            var uncommittedMs = 0L
+            var initialDbUsageMs = -1L
+
             while (isActive && activePackageName == packageName) {
                 delay(1000)
                 if (activePackageName != packageName) break
@@ -120,11 +123,21 @@ class TimeLockAccessibilityService : AccessibilityService() {
                 val deltaMs = nowRealtime - startTimeRealtimeMs - lastAccruedMs
                 if (deltaMs > 0) {
                     lastAccruedMs += deltaMs
-                    val effectiveDate = getEffectiveDate(settings.resetHour)
-                    usageRepo.addUsageMs(packageName, effectiveDate, deltaMs)
+                    uncommittedMs += deltaMs
 
-                    val totalUsage = usageRepo.getUsageForPackageAndDateSync(packageName, effectiveDate)
-                    val totalUsedMs = totalUsage?.usedMs ?: 0L
+                    val effectiveDate = getEffectiveDate(settings.resetHour)
+
+                    // Fetch base DB usage once per session start or periodic flush
+                    if (initialDbUsageMs < 0 || uncommittedMs >= 10000L) {
+                        if (uncommittedMs >= 10000L) {
+                            usageRepo.addUsageMs(packageName, effectiveDate, uncommittedMs)
+                            uncommittedMs = 0L
+                        }
+                        val baseRecord = usageRepo.getUsageForPackageAndDateSync(packageName, effectiveDate)
+                        initialDbUsageMs = baseRecord?.usedMs ?: 0L
+                    }
+
+                    val totalUsedMs = initialDbUsageMs + uncommittedMs
                     val totalUsedMin = (totalUsedMs / (1000 * 60)).toInt()
 
                     val remainingMs = (limitMs - totalUsedMs).coerceAtLeast(0L)
@@ -149,6 +162,10 @@ class TimeLockAccessibilityService : AccessibilityService() {
                     val isExhausted = totalUsedMs >= limitMs || totalUsedMin >= (activeLimit?.dailyLimitMin ?: 0) || remainingMs < 2000L
 
                     if (isExhausted) {
+                        if (uncommittedMs > 0) {
+                            usageRepo.addUsageMs(packageName, effectiveDate, uncommittedMs)
+                            uncommittedMs = 0L
+                        }
                         Log.d(TAG, "Limit exceeded mid-session for $packageName! Blocking...")
                         triggerBlockScreen(packageName, activeLimit?.appName ?: packageName, totalUsedMs, limitMs)
                         activePackageName = null

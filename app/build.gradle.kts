@@ -22,7 +22,8 @@ android {
 
     signingConfigs {
         create("release") {
-            storeFile = file(System.getenv("KEYSTORE_FILE") ?: "timelock_release.jks")
+            val envKs = System.getenv("KEYSTORE_FILE")
+            storeFile = if (!envKs.isNullOrBlank()) file(envKs) else file("release.jks")
             storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "TimeLockRelease2026"
             keyAlias = System.getenv("KEY_ALIAS") ?: "timelock_key"
             keyPassword = System.getenv("KEY_PASSWORD") ?: "TimeLockRelease2026"
@@ -34,9 +35,17 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Use release signing if env vars are present, otherwise standard debug key
+            if (!System.getenv("KEYSTORE_PASSWORD").isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("release")
+            } else {
+                signingConfig = signingConfigs.getByName("debug")
+            }
+        }
         create("staging") {
             initWith(getByName("release"))
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName("release")
             applicationIdSuffix = ".testing"
             versionNameSuffix = "-testing"
         }

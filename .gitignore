@@ -13,3 +13,6 @@ local.properties
 **/build/
 
 *.jks
+
+.env
+.env.*

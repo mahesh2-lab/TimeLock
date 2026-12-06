@@ -48,7 +48,7 @@ class SettingsDataStore(private val context: Context) {
             warn1min = prefs[Keys.WARN_1MIN] ?: true,
             theme = try {
                 AppTheme.valueOf(prefs[Keys.THEME] ?: AppTheme.SYSTEM.name)
-            } catch (_: Exception) {
+            } catch (_: IllegalArgumentException) {
                 AppTheme.SYSTEM
             },
             onboardingDone = prefs[Keys.ONBOARDING_DONE] ?: false

@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -48,7 +49,7 @@ import com.heymahesh.timelock.ui.theme.TimeLockTheme
 
 @Composable
 fun UpdateDialog(
-    viewModel: UpdateViewModel = viewModel()
+    viewModel: UpdateViewModel = viewModel(LocalContext.current as ComponentActivity)
 ) {
     val state by viewModel.state.collectAsState()
     val context = LocalContext.current
@@ -71,6 +72,47 @@ fun UpdateDialog(
 
     when (val s = state) {
         is UpdateState.Idle -> {}
+
+        is UpdateState.Checking -> {
+            AlertDialog(
+                onDismissRequest = {},
+                title = { Text("Checking for Updates") },
+                text = {
+                    Column {
+                        Text("Checking for the latest TimeLock release...")
+                        Spacer(modifier = Modifier.height(16.dp))
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                },
+                confirmButton = {},
+                properties = androidx.compose.ui.window.DialogProperties(
+                    dismissOnBackPress = false,
+                    dismissOnClickOutside = false
+                )
+            )
+        }
+
+        is UpdateState.UpToDate -> {
+            AlertDialog(
+                onDismissRequest = { viewModel.resetState() },
+                title = { Text("You're Up to Date!") },
+                text = {
+                    Text("TimeLock version ${s.versionName} is currently the latest version available.")
+                },
+                confirmButton = {
+                    Button(
+                        onClick = { viewModel.resetState() },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = TimeLockTheme.statusColors.statusActive,
+                            contentColor = TimeLockTheme.statusColors.onStatusActive
+                        )
+                    ) {
+                        Text("OK")
+                    }
+                }
+            )
+        }
+
         is UpdateState.Available -> {
             UpdateAvailableDialogContent(
                 info = s.info,
@@ -88,8 +130,9 @@ fun UpdateDialog(
                             }
                         }
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                            val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES)
-                            intent.data = Uri.parse("package:${context.packageName}")
+                            val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
+                                data = Uri.parse("package:${context.packageName}")
+                            }
                             context.startActivity(intent)
                         }
                     }
@@ -99,7 +142,9 @@ fun UpdateDialog(
                 }
             )
         }
+
         is UpdateState.Downloading -> {
+            val percentageInt = (s.progress * 100).toInt()
             AlertDialog(
                 onDismissRequest = {
                     if (!s.info.force) viewModel.resetState()
@@ -107,7 +152,7 @@ fun UpdateDialog(
                 title = { Text("Downloading Update") },
                 text = {
                     Column {
-                        Text("Downloading version ${s.info.versionName}...")
+                        Text("Downloading TimeLock version ${s.info.versionName} ($percentageInt%)...")
                         Spacer(modifier = Modifier.height(16.dp))
                         LinearProgressIndicator(
                             progress = { s.progress },
@@ -128,6 +173,7 @@ fun UpdateDialog(
                 )
             )
         }
+
         is UpdateState.Verifying -> {
             AlertDialog(
                 onDismissRequest = {
@@ -136,7 +182,7 @@ fun UpdateDialog(
                 title = { Text("Verifying Update") },
                 text = {
                     Column {
-                        Text("Checking integrity...")
+                        Text("Checking file integrity...")
                         Spacer(modifier = Modifier.height(16.dp))
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }
@@ -154,6 +200,7 @@ fun UpdateDialog(
                 )
             )
         }
+
         is UpdateState.Installing -> {
             AlertDialog(
                 onDismissRequest = {
@@ -162,18 +209,25 @@ fun UpdateDialog(
                 title = { Text("Installing Update") },
                 text = {
                     Column {
-                        Text("Please wait...")
+                        Text("Initiating installation... Please confirm any system prompts if shown.")
                         Spacer(modifier = Modifier.height(16.dp))
                         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     }
                 },
-                confirmButton = {},
+                confirmButton = {
+                    if (!s.info.force) {
+                        TextButton(onClick = { viewModel.resetState() }) {
+                            Text("Dismiss")
+                        }
+                    }
+                },
                 properties = androidx.compose.ui.window.DialogProperties(
                     dismissOnBackPress = !s.info.force,
                     dismissOnClickOutside = !s.info.force
                 )
             )
         }
+
         is UpdateState.Error -> {
             AlertDialog(
                 onDismissRequest = {
@@ -182,9 +236,15 @@ fun UpdateDialog(
                 title = { Text("Update Failed") },
                 text = { Text(s.message) },
                 confirmButton = {
-                    Button(onClick = {
-                        s.info?.let { viewModel.startUpdate(it) } ?: viewModel.checkForUpdate()
-                    }) {
+                    Button(
+                        onClick = {
+                            s.info?.let { viewModel.startUpdate(it) } ?: viewModel.checkForUpdate(isManual = true)
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = TimeLockTheme.statusColors.statusActive,
+                            contentColor = TimeLockTheme.statusColors.onStatusActive
+                        )
+                    ) {
                         Text("Retry")
                     }
                 },

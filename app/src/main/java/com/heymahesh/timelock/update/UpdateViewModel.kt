@@ -2,8 +2,10 @@ package com.heymahesh.timelock.update
 
 import android.app.Application
 import android.content.Context
+import androidx.core.content.pm.PackageInfoCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -12,6 +14,8 @@ import java.io.File
 
 sealed class UpdateState {
     object Idle : UpdateState()
+    object Checking : UpdateState()
+    data class UpToDate(val versionName: String) : UpdateState()
     data class Available(val info: UpdateInfo) : UpdateState()
     data class Downloading(val info: UpdateInfo, val progress: Float) : UpdateState()
     data class Verifying(val info: UpdateInfo) : UpdateState()
@@ -37,34 +41,65 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
 
     init {
         cleanupOldApks()
-        checkForUpdate()
+        checkForUpdate(isManual = false)
     }
 
     private fun cleanupOldApks() {
-        val dir = getUpdatesDir()
-        if (dir.exists()) {
-            dir.listFiles()?.forEach { if (it.extension == "apk") it.delete() }
+        viewModelScope.launch(Dispatchers.IO) {
+            val dir = getUpdatesDir()
+            if (dir.exists()) {
+                dir.listFiles()?.forEach { if (it.extension == "apk") it.delete() }
+            }
         }
     }
 
-    fun checkForUpdate() {
+    fun checkForUpdate(isManual: Boolean = false) {
+        val currentState = _state.value
+        if (currentState is UpdateState.Downloading || currentState is UpdateState.Installing) {
+            return
+        }
+
+        if (isManual) {
+            _state.value = UpdateState.Checking
+        }
+
         viewModelScope.launch {
             val result = repository.checkForUpdate()
             result.onSuccess { info ->
-                val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-                val currentVersion = androidx.core.content.pm.PackageInfoCompat.getLongVersionCode(packageInfo)
-                if (info.versionCode > currentVersion) {
-                    _state.value = UpdateState.Available(info)
+                try {
+                    val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+                    val currentVersionCode = PackageInfoCompat.getLongVersionCode(packageInfo)
+                    val currentVersionName = packageInfo.versionName ?: "1.0.0"
+
+                    if (VersionComparator.isUpdateAvailable(currentVersionCode, currentVersionName, info.versionCode, info.versionName)) {
+                        _state.value = UpdateState.Available(info)
+                    } else {
+                        if (isManual) {
+                            _state.value = UpdateState.UpToDate(currentVersionName)
+                        } else {
+                            _state.value = UpdateState.Idle
+                        }
+                    }
+                } catch (e: Exception) {
+                    if (isManual) {
+                        _state.value = UpdateState.Error("Could not read app package info: ${e.message}")
+                    } else {
+                        _state.value = UpdateState.Idle
+                    }
                 }
-            }.onFailure {
-                // Silently ignore or set error if forced
+            }.onFailure { err ->
+                if (isManual) {
+                    _state.value = UpdateState.Error(err.message ?: "Failed to check for updates")
+                } else {
+                    _state.value = UpdateState.Idle
+                }
             }
         }
     }
 
     fun startUpdate(info: UpdateInfo) {
         viewModelScope.launch {
-            val apkFile = File(getUpdatesDir(), "update_${info.versionCode}.apk")
+            val apkFile = File(getUpdatesDir(), "update_${info.versionCode}_${System.currentTimeMillis()}.apk")
             _state.value = UpdateState.Downloading(info, 0f)
 
             val downloadResult = repository.downloadApk(info, apkFile) { progress ->
@@ -74,16 +109,19 @@ class UpdateViewModel(application: Application) : AndroidViewModel(application) 
             downloadResult.onSuccess { file ->
                 _state.value = UpdateState.Verifying(info)
                 val isHashValid = repository.verifySha256(file, info.sha256)
-                
+
                 if (isHashValid) {
                     _state.value = UpdateState.Installing(info)
-                    ApkInstaller.install(context, file)
+                    val installInitiated = ApkInstaller.install(context, file)
+                    if (!installInitiated) {
+                        _state.value = UpdateState.Error("Failed to start installation package installer.", info)
+                    }
                 } else {
                     file.delete()
                     _state.value = UpdateState.Error("Checksum mismatch. Download corrupted.", info)
                 }
-            }.onFailure {
-                _state.value = UpdateState.Error("Download failed: ${it.message}", info)
+            }.onFailure { err ->
+                _state.value = UpdateState.Error("Download failed: ${err.message}", info)
             }
         }
     }

@@ -3,6 +3,7 @@ package com.heymahesh.timelock.data.local
 import androidx.room.TypeConverter
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.format.DateTimeParseException
 
 class Converters {
     @TypeConverter
@@ -18,7 +19,7 @@ class Converters {
             .mapNotNull {
                 try {
                     DayOfWeek.valueOf(it)
-                } catch (_: Exception) {
+                } catch (_: IllegalArgumentException) {
                     null
                 }
             }
@@ -35,7 +36,7 @@ class Converters {
         if (data.isNullOrEmpty()) return LocalDate.now()
         return try {
             LocalDate.parse(data)
-        } catch (_: Exception) {
+        } catch (_: DateTimeParseException) {
             LocalDate.now()
         }
     }

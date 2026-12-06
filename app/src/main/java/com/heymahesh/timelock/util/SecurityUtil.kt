@@ -14,9 +14,7 @@ object SecurityUtil {
     }
 
     fun verifyPin(pin: String, storedHash: String?): Boolean {
-        if (storedHash.isNull_orEmpty()) return true
+        if (storedHash.isNullOrEmpty()) return true
         return hashPin(pin) == storedHash
     }
 }
-
-private fun String?.isNull_orEmpty(): Boolean = this == null || this.isEmpty()

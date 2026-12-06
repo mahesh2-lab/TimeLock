@@ -37,7 +37,7 @@ class PersonalizationDataStore(private val context: Context) {
             myCode = myCode,
             messageTone = try {
                 MessageTone.valueOf(prefs[Keys.MESSAGE_TONE] ?: MessageTone.FUNNY.name)
-            } catch (_: Exception) {
+            } catch (_: IllegalArgumentException) {
                 MessageTone.FUNNY
             },
             notifyOnPing = prefs[Keys.NOTIFY_ON_PING] ?: true

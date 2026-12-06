@@ -70,6 +70,9 @@ import com.heymahesh.timelock.ui.components.TimeLockToggle
 import com.heymahesh.timelock.ui.theme.TimeLockTheme
 import com.heymahesh.timelock.util.PermissionsUtil
 
+import androidx.activity.ComponentActivity
+import com.heymahesh.timelock.update.UpdateViewModel
+
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel = viewModel(),
@@ -80,6 +83,7 @@ fun SettingsScreen(
     val personalization by viewModel.personalization.collectAsState()
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val updateViewModel: UpdateViewModel = viewModel(context as ComponentActivity)
 
     var allRequiredGranted by remember {
         mutableStateOf(
@@ -118,7 +122,8 @@ fun SettingsScreen(
         onToggleStrictMode = { viewModel.toggleStrictMode(it) },
         onToggleWarn5min = { viewModel.toggleWarn5min(it) },
         onToggleWarn1min = { viewModel.toggleWarn1min(it) },
-        onUpdateTheme = { viewModel.updateTheme(it) }
+        onUpdateTheme = { viewModel.updateTheme(it) },
+        onCheckForUpdates = { updateViewModel.checkForUpdate(isManual = true) }
     )
 }
 
@@ -135,7 +140,8 @@ fun SettingsContent(
     onToggleStrictMode: (Boolean) -> Unit = {},
     onToggleWarn5min: (Boolean) -> Unit = {},
     onToggleWarn1min: (Boolean) -> Unit = {},
-    onUpdateTheme: (AppTheme) -> Unit = {}
+    onUpdateTheme: (AppTheme) -> Unit = {},
+    onCheckForUpdates: () -> Unit = {}
 ) {
     val context = LocalContext.current
     Scaffold(
@@ -535,27 +541,42 @@ fun SettingsContent(
                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                         )
 
-                        // 3. About TimeLock Item
+                        // 3. Check for Updates Item
+                        val appVersionName = remember(context) {
+                            try {
+                                context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "1.0.0"
+                            } catch (_: Exception) {
+                                "1.0.0"
+                            }
+                        }
+
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .defaultMinSize(minHeight = TimeLockTheme.spacing.touchTargetMin)
+                                .clip(TimeLockTheme.shapes.sm)
+                                .clickable { onCheckForUpdates() }
                                 .padding(vertical = TimeLockTheme.spacing.gutterSm, horizontal = TimeLockTheme.spacing.gutterXs),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "About TimeLock",
+                                    text = "Check for updates",
                                     style = TimeLockTheme.typography.titleMd,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = "Version 1.2.3 • Made with ❤ by Mahesh",
+                                    text = "Version $appVersionName • Tap to check for updates",
                                     style = TimeLockTheme.typography.bodyMd,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
