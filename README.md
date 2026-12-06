@@ -33,14 +33,62 @@ Most screen-time apps are easy to bypass, harvest telemetry, or push paid subscr
   <img src="docs/assets/showcase.png" alt="TimeLock on Android: Home, Set Limit, Usage Stats, Settings" width="100%" />
 </p>
 
-<details>
-<summary><strong>View individual screen captures</strong></summary>
+### 📸 Real Device Screen Captures
 
+#### Core Dashboard & Budget Management
 | Home Dashboard | Choose App | Set Daily Limit | Usage Stats | Settings |
 | :---: | :---: | :---: | :---: | :---: |
-| <img src="docs/assets/screen_home.png" width="170" alt="Home" /> | <img src="docs/assets/screen_choose_app.png" width="170" alt="Choose App" /> | <img src="docs/assets/screen_set_limit.png" width="170" alt="Set Limit" /> | <img src="docs/assets/screen_stats.png" width="170" alt="Stats" /> | <img src="docs/assets/screen_settings.png" width="170" alt="Settings" /> |
+| <img src="docs/assets/screen_home.png" width="170" alt="Home Dashboard" /> | <img src="docs/assets/screen_choose_app.png" width="170" alt="Choose App" /> | <img src="docs/assets/screen_set_limit.png" width="170" alt="Set Limit" /> | <img src="docs/assets/screen_stats.png" width="170" alt="Usage Stats" /> | <img src="docs/assets/screen_settings.png" width="170" alt="Settings" /> |
 
-</details>
+#### Setup, Security & Enforced Lockout
+| Onboarding | Permissions Setup | Full Lockout Overlay | Partner / Friend | PIN Keyguard | Notifications |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| <img src="docs/assets/screen_onboarding.png" width="160" alt="Onboarding" /> | <img src="docs/assets/screen_permissions.png" width="160" alt="Permissions Setup" /> | <img src="docs/assets/screen_block.png" width="160" alt="Lockout Overlay" /> | <img src="docs/assets/screen_add_friend.png" width="160" alt="Accountability Partner" /> | <img src="docs/assets/screen_pin.png" width="160" alt="PIN Keyguard" /> | <img src="docs/assets/screen_notifications.png" width="160" alt="Notifications" /> |
+
+---
+
+### Detailed Screen Catalog
+
+TimeLock features 12 dedicated screens designed to deliver a complete, seamless, and distraction-free app limit & accountability experience:
+
+### 1. App Onboarding & Setup
+
+- **Splash Screen** (`SplashScreen.kt`)
+  - Smooth animated startup branding that evaluates initial setup state and automatically routes users to Onboarding, Permissions setup, or the Home Dashboard.
+- **Onboarding Screen** (`OnboardingScreen.kt`)
+  - Guided first-time onboarding walkthrough introducing core value propositions: 100% offline privacy, friction-based daily budgets, strict mode, and accountability partners.
+- **Permissions Setup Screen** (`PermissionsScreen.kt`)
+  - Interactive permissions hub with live status indicators and direct Android system settings shortcuts for Accessibility Service, Display Over Other Apps (Overlay), Usage Stats, Notifications, and Battery Optimization exemption.
+
+### 2. Main Navigation & Dashboard
+
+- **Home Dashboard Screen** (`HomeScreen.kt`)
+  - Central hub displaying daily screen time progress, active app limits list with quick pause/resume toggles, streak counter, total time saved, and notification bell shortcut.
+- **Usage Stats & Analytics Screen** (`StatsScreen.kt`)
+  - In-depth screen time analytics featuring daily, weekly, and monthly usage charts, top used restricted apps, streak milestones, and habit insights.
+- **Settings Screen** (`SettingsScreen.kt`)
+  - Master configuration screen for Strict Mode toggles, Security PIN management, Accountability Partner pairing, dark/light theme preferences, permissions status link, and update checks.
+
+### 3. Budget & Limit Management
+
+- **Choose App Screen** (`ChooseAppScreen.kt`)
+  - Searchable directory of all installed applications on the device with search filtering, system apps toggle, high-performance icon caching, and current limit status badges.
+- **Set Daily Limit Screen** (`SetLimitScreen.kt`)
+  - Fine-tuned daily budget editor featuring a time duration slider, one-tap preset buttons (`5m`, `15m`, `30m`, `1h`, `2h`), active schedule selector (weekdays, weekends, custom days), and strict mode rules.
+
+### 4. Security & Accountability
+
+- **PIN Security Screen** (`PinScreen.kt`)
+  - Keyguard screen for setting, verifying, and entering a salted SHA-256 security PIN to lock settings, limit modifications, or app uninstalls when Strict Mode is enabled.
+- **Add Friend / Accountability Partner Screen** (`AddFriendScreen.kt`)
+  - Peer accountability hub allowing users to pair with an accountability partner via QR code scanner/generator, manage friends list, and exchange cryptographically signed time extension requests.
+- **Notification & Request Center Screen** (`NotificationScreen.kt`)
+  - Centralized alert history logging limit warning notifications, time extension requests sent/received from accountability partners, and partner approval responses.
+
+### 5. Enforced Lockout
+
+- **Full-Screen Lockout Overlay (Block Screen)** (`BlockScreen.kt` / `BlockActivity.kt`)
+  - Full-screen takeover screen presented the instant an app limit is exhausted. Features a breathing circular countdown timer to the midnight reset, randomized motivational quote pool, close app action button, and accountability partner "Need extra time?" request dialog.
 
 ---
 
