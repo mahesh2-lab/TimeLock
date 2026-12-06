@@ -48,6 +48,11 @@ class DailyUsageRepository(
         dailyUsageDao.deleteUsagesByPackage(packageName)
     }
 
+    suspend fun pruneOldUsages(daysToKeep: Long = 30L) {
+        val cutoff = LocalDate.now().minusDays(daysToKeep).toString()
+        dailyUsageDao.deleteUsagesOlderThan(cutoff)
+    }
+
     private fun DailyUsageEntity.toDomain() = DailyUsage(
         packageName = packageName,
         date = try { LocalDate.parse(dateString) } catch (_: Exception) { LocalDate.now() },

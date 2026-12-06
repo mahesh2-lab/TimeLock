@@ -10,6 +10,9 @@ import com.heymahesh.timelock.data.repository.DailyUsageRepository
 import com.heymahesh.timelock.data.repository.FriendRepository
 import com.heymahesh.timelock.data.repository.SettingsRepository
 import com.heymahesh.timelock.data.repository.TimeRequestRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class TimeLockApplication : Application() {
 
@@ -45,7 +48,9 @@ class TimeLockApplication : Application() {
             this,
             TimeLockDatabase::class.java,
             "timelock_db"
-        ).fallbackToDestructiveMigration(true).build()
+        )
+            .addMigrations(TimeLockDatabase.MIGRATION_1_2, TimeLockDatabase.MIGRATION_2_3)
+            .build()
 
         settingsDataStore = SettingsDataStore(this)
         personalizationDataStore = PersonalizationDataStore(this)
@@ -55,6 +60,14 @@ class TimeLockApplication : Application() {
         settingsRepository = SettingsRepository(settingsDataStore)
         friendRepository = FriendRepository(database.friendDao())
         timeRequestRepository = TimeRequestRepository(database.timeRequestDao())
+
+        // Background housekeeping: prune usages older than 30 days
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                dailyUsageRepository.pruneOldUsages()
+            } catch (_: Exception) {
+            }
+        }
     }
 
     companion object {

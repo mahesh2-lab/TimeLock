@@ -290,7 +290,13 @@ fun BlockScreen(
 
                                         Spacer(modifier = Modifier.height(2.dp))
 
-                                        val formattedResetTime = String.format("%02d:00 AM", if (resetHour == 0) 12 else resetHour)
+                                        val amPm = if (resetHour >= 12) "PM" else "AM"
+                                        val displayHour = when {
+                                            resetHour == 0 -> 12
+                                            resetHour > 12 -> resetHour - 12
+                                            else -> resetHour
+                                        }
+                                        val formattedResetTime = String.format("%02d:00 %s", displayHour, amPm)
                                         Text(
                                             text = "Tomorrow at $formattedResetTime",
                                             style = TimeLockTheme.typography.labelSm,

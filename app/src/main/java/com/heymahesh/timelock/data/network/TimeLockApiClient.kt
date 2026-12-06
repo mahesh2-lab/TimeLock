@@ -4,6 +4,7 @@ import android.content.Context
 import com.heymahesh.timelock.data.security.ApprovalVerifier
 import com.heymahesh.timelock.data.security.SecureCredentialsManager
 import com.heymahesh.timelock.data.security.SignedApprovalData
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -97,12 +98,15 @@ object TimeLockApiClient {
     private val client = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
+        .writeTimeout(10, TimeUnit.SECONDS)
+        .callTimeout(15, TimeUnit.SECONDS)
         .build()
 
     private val fastPingClient = OkHttpClient.Builder()
         .connectTimeout(3, TimeUnit.SECONDS)
         .readTimeout(3, TimeUnit.SECONDS)
         .writeTimeout(3, TimeUnit.SECONDS)
+        .callTimeout(5, TimeUnit.SECONDS)
         .build()
 
     private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
@@ -116,7 +120,8 @@ object TimeLockApiClient {
             fastPingClient.newCall(request).execute().use { response ->
                 response.isSuccessful || response.code < 500
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
             false
         }
     }
@@ -139,6 +144,7 @@ object TimeLockApiClient {
                 }
             }
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             Result.failure(wrapNetworkException(e))
         }
     }
@@ -159,10 +165,25 @@ object TimeLockApiClient {
                 }
             }
 
-            val storedToken = pushToken ?: SecureCredentialsManager.getPushToken(context) ?: "fcm_token_placeholder"
+            registerDeviceDirectly(context, pushToken, name)
+        } catch (e: Exception) {
+            if (e is CancellationException) throw e
+            Result.failure(wrapNetworkException(e))
+        }
+    }
+
+    private fun registerDeviceDirectly(
+        context: Context,
+        pushToken: String? = null,
+        name: String? = null
+    ): Result<DeviceRegisterResponse> {
+        return try {
+            val storedToken = pushToken ?: SecureCredentialsManager.getPushToken(context)
 
             val bodyJson = JSONObject().apply {
-                put("push_token", storedToken)
+                if (!storedToken.isNullOrBlank()) {
+                    put("push_token", storedToken)
+                }
                 put("platform", "android")
                 if (!name.isNullOrBlank()) {
                     put("name", name.take(100))
@@ -192,6 +213,7 @@ object TimeLockApiClient {
                 }
             }
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             Result.failure(wrapNetworkException(e))
         }
     }
@@ -381,20 +403,21 @@ object TimeLockApiClient {
         bodyJson: String? = null,
         mapper: (Int, String) -> T
     ): Result<T> = withContext(Dispatchers.IO) {
-        val rawResult = executeAuthenticatedRaw(context, method, pathWithQuery, bodyJson)
-        rawResult.map { (code, body) -> mapper(code, body) }
+        val rawResult = executeAuthenticatedRaw(context, method, pathWithQuery, bodyJson, isRetry = false)
+        rawResult.mapCatching { (code, body) -> mapper(code, body) }
     }
 
     private suspend fun executeAuthenticatedRaw(
         context: Context,
         method: String,
         pathWithQuery: String,
-        bodyJson: String?
+        bodyJson: String?,
+        isRetry: Boolean = false
     ): Result<Pair<Int, String>> = withContext(Dispatchers.IO) {
         try {
             var deviceSecret = SecureCredentialsManager.getDeviceSecret(context)
             if (deviceSecret.isBlank()) {
-                val regResult = registerDevice(context)
+                val regResult = registerDeviceDirectly(context)
                 if (regResult.isFailure) {
                     return@withContext Result.failure(regResult.exceptionOrNull() ?: Exception("Device registration failed"))
                 }
@@ -417,9 +440,12 @@ object TimeLockApiClient {
             client.newCall(request).execute().use { response ->
                 val responseBody = response.body?.string() ?: ""
 
-                if (response.code == 401) {
+                if (response.code == 401 && !isRetry) {
+                    // Clear invalid credentials and attempt one registration retry cleanly
+                    SecureCredentialsManager.clearCredentials(context)
                     val storedToken = SecureCredentialsManager.getPushToken(context)
-                    val regResult = registerDevice(context, pushToken = storedToken)
+                    val regResult = registerDeviceDirectly(context, pushToken = storedToken)
+
                     if (regResult.isSuccess) {
                         val newSecret = SecureCredentialsManager.getDeviceSecret(context)
                         val retryRequest = Request.Builder()
@@ -430,10 +456,10 @@ object TimeLockApiClient {
 
                         client.newCall(retryRequest).execute().use { retryResp ->
                             val retryBody = retryResp.body?.string() ?: ""
-                            if (retryResp.isSuccessful) {
-                                return@withContext Result.success(retryResp.code to retryBody)
+                            return@withContext if (retryResp.isSuccessful) {
+                                Result.success(retryResp.code to retryBody)
                             } else {
-                                return@withContext Result.failure(
+                                Result.failure(
                                     parseApiException(retryResp.code, retryBody, retryResp.header("Retry-After"))
                                 )
                             }
@@ -452,6 +478,7 @@ object TimeLockApiClient {
                 }
             }
         } catch (e: Exception) {
+            if (e is CancellationException) throw e
             Result.failure(wrapNetworkException(e))
         }
     }

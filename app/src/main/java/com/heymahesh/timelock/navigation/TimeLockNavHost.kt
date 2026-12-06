@@ -198,7 +198,22 @@ private fun NavHostContent(
                 },
                 onOpenAddFriend = {
                     navController.navigate(Screen.AddFriend.route)
+                },
+                onOpenPinScreen = { mode ->
+                    navController.navigate(Screen.Pin.createRoute(mode))
                 }
+            )
+        }
+
+        composable(
+            route = Screen.Pin.route,
+            arguments = listOf(navArgument("mode") { type = NavType.StringType })
+        ) { backStackEntry ->
+            val mode = backStackEntry.arguments?.getString("mode") ?: "verify"
+            com.heymahesh.timelock.ui.pin.PinScreen(
+                mode = mode,
+                onBackClick = { navController.popBackStack() },
+                onSuccess = { navController.popBackStack() }
             )
         }
 

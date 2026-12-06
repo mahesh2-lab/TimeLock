@@ -13,7 +13,7 @@ class Converters {
 
     @TypeConverter
     fun toDayOfWeekSet(data: String?): Set<DayOfWeek> {
-        if (data.isNullOrEmpty()) return DayOfWeek.entries.toSet()
+        if (data.isNullOrBlank()) return emptySet()
         return data.split(",")
             .filter { it.isNotBlank() }
             .mapNotNull {

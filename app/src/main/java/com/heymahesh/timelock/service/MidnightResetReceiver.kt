@@ -18,16 +18,17 @@ import java.time.ZoneId
 class MidnightResetReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
+        val pendingResult = goAsync()
         val settingsRepo = TimeLockApplication.instance.settingsRepository
 
         CoroutineScope(Dispatchers.Default).launch {
-            val settings = settingsRepo.settingsFlow.first()
-
-            // Notify user that limits have reset
-            NotificationHelper.showMidnightResetNotification(context)
-
-            // Schedule next reset alarm
-            scheduleNextResetAlarm(context, settings.resetHour)
+            try {
+                val settings = settingsRepo.settingsFlow.first()
+                NotificationHelper.showMidnightResetNotification(context)
+                scheduleNextResetAlarm(context, settings.resetHour)
+            } finally {
+                pendingResult.finish()
+            }
         }
     }
 

@@ -22,7 +22,7 @@
 
     <application
         android:name=".TimeLockApplication"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:networkSecurityConfig="@xml/network_security_config"
@@ -93,7 +93,7 @@
 
         <receiver
             android:name=".update.InstallResultReceiver"
-            android:exported="true" />
+            android:exported="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

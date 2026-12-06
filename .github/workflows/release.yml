@@ -19,7 +19,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           java-version: '17'
           distribution: 'temurin'
@@ -40,14 +40,14 @@ jobs:
         run: |
           sed -i "s/versionCode = [0-9]*/versionCode = ${{ github.run_number }}/" app/build.gradle.kts
           sed -i "s/versionName = \"[^\"]*\"/versionName = \"1.0.${{ github.run_number }}\"/" app/build.gradle.kts
-          ./gradlew :app:assembleRelease || ./gradlew :app:assembleDebug
+          ./gradlew :app:assembleStandaloneRelease
 
       - name: Extract Versions and Generate update.json
         run: |
           VERSION_CODE=$(grep -oP 'versionCode\s*=\s*\K\d+' app/build.gradle.kts)
           VERSION_NAME=$(grep -oP 'versionName\s*=\s*"\K[^"]+' app/build.gradle.kts)
           
-          cp app/build/outputs/apk/release/app-release.apk ./TimeLock.apk || cp app/build/outputs/apk/release/app-release-unsigned.apk ./TimeLock.apk || cp app/build/outputs/apk/debug/app-debug.apk ./TimeLock.apk
+          cp app/build/outputs/apk/standalone/release/app-standalone-release.apk ./TimeLock.apk
           SHA256=$(sha256sum TimeLock.apk | awk '{print $1}')
           
           cat <<EOF > update.json

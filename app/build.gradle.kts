@@ -23,10 +23,15 @@ android {
     signingConfigs {
         create("release") {
             val envKs = System.getenv("KEYSTORE_FILE")
+            val envPassword = System.getenv("KEYSTORE_PASSWORD")
+            val envAlias = System.getenv("KEY_ALIAS")
+            val envKeyPassword = System.getenv("KEY_PASSWORD")
+
             storeFile = if (!envKs.isNullOrBlank()) file(envKs) else file("release.jks")
-            storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "TimeLockRelease2026"
-            keyAlias = System.getenv("KEY_ALIAS") ?: "timelock_key"
-            keyPassword = System.getenv("KEY_PASSWORD") ?: "TimeLockRelease2026"
+            storePassword = envPassword ?: ""
+            keyAlias = envAlias ?: ""
+            keyPassword = envKeyPassword ?: ""
+
             enableV1Signing = true
             enableV2Signing = true
             enableV3Signing = true
@@ -34,9 +39,18 @@ android {
         }
     }
 
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("play") {
+            dimension = "distribution"
+        }
+        create("standalone") {
+            dimension = "distribution"
+        }
+    }
+
     buildTypes {
         debug {
-            // Use release signing if env vars are present, otherwise standard debug key
             if (!System.getenv("KEYSTORE_PASSWORD").isNullOrBlank()) {
                 signingConfig = signingConfigs.getByName("release")
             } else {
@@ -50,10 +64,18 @@ android {
             versionNameSuffix = "-testing"
         }
         release {
-            signingConfig = signingConfigs.getByName("release")
-            optimization {
-                enable = false
+            val isReleaseTask = gradle.startParameter.taskNames.any { it.contains("Release", ignoreCase = true) }
+            val envPassword = System.getenv("KEYSTORE_PASSWORD")
+            if (isReleaseTask && envPassword.isNullOrBlank()) {
+                throw GradleException("KEYSTORE_PASSWORD environment variable is required for release build signing!")
             }
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                file("keepRules/rules.keep")
+            )
         }
     }
 
@@ -63,6 +85,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -70,7 +93,6 @@ dependencies {
     implementation(libs.androidx.appcompat)
     implementation(libs.androidx.core.ktx)
     implementation(libs.material)
-
 
     // Compose
     val composeBom = platform(libs.androidx.compose.bom)
@@ -106,7 +128,7 @@ dependencies {
     implementation(libs.androidx.security.crypto)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.kotlinx.serialization.json)
-    implementation(libs.firebase.messaging.v2602)
+    implementation(libs.firebase.messaging)
 
     // CameraX for Live Camera Scanning
     implementation(libs.androidx.camera.camera2)

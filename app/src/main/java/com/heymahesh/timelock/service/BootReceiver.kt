@@ -14,16 +14,20 @@ import kotlinx.coroutines.launch
 class BootReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
-        if (intent?.action == Intent.ACTION_BOOT_COMPLETED) {
+        if (intent?.action == Intent.ACTION_BOOT_COMPLETED || intent?.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+            val pendingResult = goAsync()
             val settingsRepo = TimeLockApplication.instance.settingsRepository
 
             CoroutineScope(Dispatchers.Default).launch {
-                val settings = settingsRepo.settingsFlow.first()
-                MidnightResetReceiver.scheduleNextResetAlarm(context, settings.resetHour)
+                try {
+                    val settings = settingsRepo.settingsFlow.first()
+                    MidnightResetReceiver.scheduleNextResetAlarm(context, settings.resetHour)
 
-                // Check if accessibility permission was revoked
-                if (!PermissionsUtil.isAccessibilityGranted(context)) {
-                    NotificationHelper.showMidnightResetNotification(context)
+                    if (!PermissionsUtil.isAccessibilityGranted(context)) {
+                        NotificationHelper.showMidnightResetNotification(context)
+                    }
+                } finally {
+                    pendingResult.finish()
                 }
             }
         }

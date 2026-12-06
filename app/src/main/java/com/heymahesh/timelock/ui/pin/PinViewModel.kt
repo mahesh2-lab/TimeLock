@@ -70,7 +70,7 @@ class PinViewModel : ViewModel() {
                 } else {
                     // Step 2: compare with first attempt
                     if (pin == currentState.firstPinAttempt) {
-                        val hashed = SecurityUtil.hashPin(pin)
+                        val hashed = SecurityUtil.hashPin(TimeLockApplication.instance, pin)
                         settingsRepo.updatePinHash(hashed)
                         settingsRepo.updateStrictMode(true)
                         _uiState.value = currentState.copy(isSuccess = true)
@@ -85,18 +85,30 @@ class PinViewModel : ViewModel() {
                 }
             } else {
                 // Verify mode
+                val context = TimeLockApplication.instance
                 val settings = settingsRepo.settingsFlow.first()
-                if (SecurityUtil.verifyPin(pin, settings.pinHash)) {
+                if (SecurityUtil.isLockedOut(context)) {
+                    val remaining = SecurityUtil.getRemainingLockoutSeconds(context).toInt()
+                    _uiState.value = currentState.copy(
+                        pinDigits = "",
+                        lockoutRemainingSec = remaining,
+                        errorMessage = "Locked out. Try again in $remaining seconds."
+                    )
+                    return@launch
+                }
+
+                if (SecurityUtil.verifyPin(context, pin, settings.pinHash)) {
                     _uiState.value = currentState.copy(isSuccess = true, failedAttempts = 0)
                 } else {
-                    val newFails = currentState.failedAttempts + 1
-                    if (newFails >= 5) {
-                        startLockoutTimer(newFails)
+                    val remainingLockout = SecurityUtil.getRemainingLockoutSeconds(context).toInt()
+                    if (remainingLockout > 0) {
+                        startLockoutTimer(remainingLockout)
                     } else {
+                        val failedCount = com.heymahesh.timelock.data.security.SecureCredentialsManager.getFailedAttempts(context)
                         _uiState.value = currentState.copy(
                             pinDigits = "",
-                            failedAttempts = newFails,
-                            errorMessage = "Incorrect PIN ($newFails/5 attempts)"
+                            failedAttempts = failedCount,
+                            errorMessage = "Incorrect PIN ($failedCount/5 attempts)"
                         )
                     }
                 }

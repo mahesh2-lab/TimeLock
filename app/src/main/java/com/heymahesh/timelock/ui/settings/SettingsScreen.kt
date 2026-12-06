@@ -77,7 +77,8 @@ import com.heymahesh.timelock.update.UpdateViewModel
 fun SettingsScreen(
     viewModel: SettingsViewModel = viewModel(),
     onOpenPermissionsScreen: () -> Unit,
-    onOpenAddFriend: () -> Unit
+    onOpenAddFriend: () -> Unit,
+    onOpenPinScreen: (String) -> Unit = {}
 ) {
     val settings by viewModel.settings.collectAsState()
     val personalization by viewModel.personalization.collectAsState()
@@ -119,7 +120,21 @@ fun SettingsScreen(
         onUpdateUserName = { viewModel.updateUserName(it) },
         onUpdateFriendDetails = { name, phone -> viewModel.updateFriendDetails(name, phone) },
         onUpdateMessageTone = { viewModel.updateMessageTone(it) },
-        onToggleStrictMode = { viewModel.toggleStrictMode(it) },
+        onToggleStrictMode = { enable ->
+            if (enable) {
+                if (settings.pinHash.isNullOrBlank()) {
+                    onOpenPinScreen("create")
+                } else {
+                    viewModel.toggleStrictMode(true)
+                }
+            } else {
+                if (!settings.pinHash.isNullOrBlank()) {
+                    onOpenPinScreen("verify")
+                } else {
+                    viewModel.toggleStrictMode(false)
+                }
+            }
+        },
         onToggleWarn5min = { viewModel.toggleWarn5min(it) },
         onToggleWarn1min = { viewModel.toggleWarn1min(it) },
         onUpdateTheme = { viewModel.updateTheme(it) },
@@ -667,9 +682,9 @@ fun FeedbackDialog(
                     shape = TimeLockTheme.shapes.md
                 )
 
-                if (errorMessage != null) {
+                errorMessage?.let { msg ->
                     Text(
-                        text = errorMessage!!,
+                        text = msg,
                         style = TimeLockTheme.typography.bodyMd,
                         color = TimeLockTheme.statusColors.statusBlocked
                     )

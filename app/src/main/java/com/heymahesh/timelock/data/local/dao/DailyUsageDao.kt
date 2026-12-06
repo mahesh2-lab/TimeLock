@@ -38,4 +38,7 @@ interface DailyUsageDao {
 
     @Query("DELETE FROM daily_usages WHERE packageName = :packageName")
     suspend fun deleteUsagesByPackage(packageName: String): Int
+
+    @Query("DELETE FROM daily_usages WHERE dateString < :cutoffDateString")
+    suspend fun deleteUsagesOlderThan(cutoffDateString: String): Int
 }

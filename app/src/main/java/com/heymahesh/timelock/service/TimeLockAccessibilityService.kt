@@ -5,32 +5,38 @@ import android.content.Intent
 import android.os.SystemClock
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
+import com.heymahesh.timelock.BuildConfig
 import com.heymahesh.timelock.TimeLockApplication
 import com.heymahesh.timelock.data.messages.MessagePicker
-import com.heymahesh.timelock.data.preferences.Settings
 import com.heymahesh.timelock.domain.model.AppLimit
 import com.heymahesh.timelock.ui.block.BlockActivity
 import com.heymahesh.timelock.util.NotificationHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import java.time.LocalDate
 import java.time.LocalTime
 
 class TimeLockAccessibilityService : AccessibilityService() {
 
-    private val serviceScope = CoroutineScope(Dispatchers.Main + SupervisorJob())
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val serviceDispatcher = Dispatchers.Default.limitedParallelism(1)
+    private val serviceScope = CoroutineScope(serviceDispatcher + SupervisorJob())
     private var trackingJob: Job? = null
 
     private var activePackageName: String? = null
     private var activeLimit: AppLimit? = null
     private var startTimeRealtimeMs: Long = 0L
     private var lastAccruedMs: Long = 0L
+    private var sessionUncommittedMs: Long = 0L
 
     private var warned5minPackage: String? = null
     private var warned1minPackage: String? = null
@@ -51,7 +57,9 @@ class TimeLockAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        Log.d(TAG, "TimeLockAccessibilityService connected successfully!")
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "TimeLockAccessibilityService connected successfully!")
+        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -61,13 +69,14 @@ class TimeLockAccessibilityService : AccessibilityService() {
         // Ignore empty, self, or transient system overlays/keyboards
         if (packageName.isBlank() || packageName == applicationContext.packageName) return
         if (ignoredSystemPackages.contains(packageName) || packageName.contains("inputmethod")) {
-            Log.d(TAG, "Ignoring transient system package: $packageName")
             return
         }
 
-        Log.d(TAG, "Window changed to: $packageName")
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "Window changed to: $packageName")
+        }
 
-        serviceScope.launch(Dispatchers.Default) {
+        serviceScope.launch {
             handlePackageChange(packageName)
         }
     }
@@ -78,6 +87,10 @@ class TimeLockAccessibilityService : AccessibilityService() {
         }
 
         flushCurrentUsage()
+
+        // Reset per-app session warning flags
+        warned5minPackage = null
+        warned1minPackage = null
 
         val settings = settingsRepo.settingsFlow.first()
         val effectiveDate = getEffectiveDate(settings.resetHour)
@@ -91,17 +104,22 @@ class TimeLockAccessibilityService : AccessibilityService() {
 
             val isExhausted = usedMs >= limitMs || usedMin >= limit.dailyLimitMin || (limitMs - usedMs) < 2000L
 
-            Log.d(TAG, "Tracking $newPackageName: limitMs=$limitMs, usedMs=$usedMs, isExhausted=$isExhausted")
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, "Tracking $newPackageName: limitMs=$limitMs, usedMs=$usedMs, isExhausted=$isExhausted")
+            }
 
             if (isExhausted) {
-                Log.d(TAG, "Limit reached for $newPackageName! Launching BlockActivity overlay.")
+                if (BuildConfig.DEBUG) {
+                    Log.d(TAG, "Limit reached for $newPackageName! Launching BlockActivity overlay.")
+                }
                 triggerBlockScreen(newPackageName, limit.appName, usedMs, limitMs)
             } else {
                 activePackageName = newPackageName
                 activeLimit = limit
                 startTimeRealtimeMs = SystemClock.elapsedRealtime()
                 lastAccruedMs = 0L
-                startTrackingTicker(newPackageName, limitMs, settings)
+                sessionUncommittedMs = 0L
+                startTrackingTicker(newPackageName, limitMs)
             }
         } else {
             activePackageName = null
@@ -109,10 +127,9 @@ class TimeLockAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun startTrackingTicker(packageName: String, limitMs: Long, settings: Settings) {
+    private fun startTrackingTicker(packageName: String, limitMs: Long) {
         trackingJob?.cancel()
-        trackingJob = serviceScope.launch(Dispatchers.Default) {
-            var uncommittedMs = 0L
+        trackingJob = serviceScope.launch {
             var initialDbUsageMs = -1L
 
             while (isActive && activePackageName == packageName) {
@@ -123,50 +140,54 @@ class TimeLockAccessibilityService : AccessibilityService() {
                 val deltaMs = nowRealtime - startTimeRealtimeMs - lastAccruedMs
                 if (deltaMs > 0) {
                     lastAccruedMs += deltaMs
-                    uncommittedMs += deltaMs
+                    sessionUncommittedMs += deltaMs
 
+                    val settings = settingsRepo.settingsFlow.first()
                     val effectiveDate = getEffectiveDate(settings.resetHour)
 
-                    // Fetch base DB usage once per session start or periodic flush
-                    if (initialDbUsageMs < 0 || uncommittedMs >= 10000L) {
-                        if (uncommittedMs >= 10000L) {
-                            usageRepo.addUsageMs(packageName, effectiveDate, uncommittedMs)
-                            uncommittedMs = 0L
+                    // Fetch base DB usage once per session start or periodic 10s commit
+                    if (initialDbUsageMs < 0 || sessionUncommittedMs >= 10000L) {
+                        if (sessionUncommittedMs >= 10000L) {
+                            usageRepo.addUsageMs(packageName, effectiveDate, sessionUncommittedMs)
+                            sessionUncommittedMs = 0L
                         }
                         val baseRecord = usageRepo.getUsageForPackageAndDateSync(packageName, effectiveDate)
                         initialDbUsageMs = baseRecord?.usedMs ?: 0L
                     }
 
-                    val totalUsedMs = initialDbUsageMs + uncommittedMs
+                    val totalUsedMs = initialDbUsageMs + sessionUncommittedMs
                     val totalUsedMin = (totalUsedMs / (1000 * 60)).toInt()
 
                     val remainingMs = (limitMs - totalUsedMs).coerceAtLeast(0L)
                     val remainingMin = (remainingMs / (1000 * 60)).toInt()
 
-                    if (settings.warn5min && remainingMin <= 5 && remainingMin > 1 && warned5minPackage != packageName) {
-                        warned5minPackage = packageName
-                        val personalization = personalizationDataStore.personalizationFlow.first()
-                        val funnyMsg = messagePicker.pickWarningMessage(personalization, activeLimit?.appName ?: packageName, "5m")
-                        NotificationHelper.showCustomWarningNotification(applicationContext, "5 minutes remaining", funnyMsg, 2005)
-                    }
+                    val limit = activeLimit
+                    if (limit != null && limit.warnEnabled) {
+                        if (settings.warn5min && remainingMin <= 5 && remainingMin > 1 && warned5minPackage != packageName) {
+                            warned5minPackage = packageName
+                            val personalization = personalizationDataStore.personalizationFlow.first()
+                            val funnyMsg = messagePicker.pickWarningMessage(personalization, limit.appName, "5m")
+                            NotificationHelper.showCustomWarningNotification(applicationContext, "5 minutes remaining", funnyMsg, 2005)
+                        }
 
-                    if (settings.warn1min && remainingMs <= 60 * 1000L && remainingMs > 0 && warned1minPackage != packageName) {
-                        warned1minPackage = packageName
-                        val personalization = personalizationDataStore.personalizationFlow.first()
-                        val funnyMsg = messagePicker.pickWarningMessage(personalization, activeLimit?.appName ?: packageName, "1m")
-                        NotificationHelper.showCustomWarningNotification(applicationContext, "1 minute remaining!", funnyMsg, 2001)
+                        if (settings.warn1min && remainingMs <= 60 * 1000L && remainingMs > 0 && warned1minPackage != packageName) {
+                            warned1minPackage = packageName
+                            val personalization = personalizationDataStore.personalizationFlow.first()
+                            val funnyMsg = messagePicker.pickWarningMessage(personalization, limit.appName, "1m")
+                            NotificationHelper.showCustomWarningNotification(applicationContext, "1 minute remaining!", funnyMsg, 2001)
+                        }
                     }
-
-                    Log.d(TAG, "Tick for $packageName: deltaMs=$deltaMs, totalUsedMs=$totalUsedMs / $limitMs")
 
                     val isExhausted = totalUsedMs >= limitMs || totalUsedMin >= (activeLimit?.dailyLimitMin ?: 0) || remainingMs < 2000L
 
                     if (isExhausted) {
-                        if (uncommittedMs > 0) {
-                            usageRepo.addUsageMs(packageName, effectiveDate, uncommittedMs)
-                            uncommittedMs = 0L
+                        if (sessionUncommittedMs > 0) {
+                            usageRepo.addUsageMs(packageName, effectiveDate, sessionUncommittedMs)
+                            sessionUncommittedMs = 0L
                         }
-                        Log.d(TAG, "Limit exceeded mid-session for $packageName! Blocking...")
+                        if (BuildConfig.DEBUG) {
+                            Log.d(TAG, "Limit exceeded mid-session for $packageName! Blocking...")
+                        }
                         triggerBlockScreen(packageName, activeLimit?.appName ?: packageName, totalUsedMs, limitMs)
                         activePackageName = null
                         activeLimit = null
@@ -183,18 +204,22 @@ class TimeLockAccessibilityService : AccessibilityService() {
 
         val currentPkg = activePackageName ?: return
         val nowRealtime = SystemClock.elapsedRealtime()
-        val deltaMs = nowRealtime - startTimeRealtimeMs - lastAccruedMs
+        val deltaMs = (nowRealtime - startTimeRealtimeMs - lastAccruedMs).coerceAtLeast(0L) + sessionUncommittedMs
+
         if (deltaMs > 0) {
             val settings = settingsRepo.settingsFlow.first()
             val effectiveDate = getEffectiveDate(settings.resetHour)
             usageRepo.addUsageMs(currentPkg, effectiveDate, deltaMs)
-            Log.d(TAG, "Flushed $deltaMs ms for $currentPkg")
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, "Flushed $deltaMs ms for $currentPkg")
+            }
         }
 
         activePackageName = null
         activeLimit = null
         startTimeRealtimeMs = 0L
         lastAccruedMs = 0L
+        sessionUncommittedMs = 0L
     }
 
     private fun triggerBlockScreen(packageName: String, appName: String, usedMs: Long, limitMs: Long) {
@@ -219,16 +244,17 @@ class TimeLockAccessibilityService : AccessibilityService() {
     }
 
     override fun onInterrupt() {
-        serviceScope.launch(Dispatchers.Default) {
+        runBlocking(serviceDispatcher) {
             flushCurrentUsage()
         }
     }
 
     override fun onDestroy() {
-        super.onDestroy()
-        serviceScope.launch(Dispatchers.Default) {
+        runBlocking(serviceDispatcher) {
             flushCurrentUsage()
         }
+        serviceScope.cancel()
+        super.onDestroy()
     }
 
     companion object {

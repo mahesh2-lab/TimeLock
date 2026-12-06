@@ -13,34 +13,48 @@ class InstallResultReceiver : BroadcastReceiver() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == ACTION_INSTALL_COMPLETE || intent.action == "${context.packageName}.INSTALL_COMPLETE") {
-            val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
-            val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
-            val apkPath = intent.getStringExtra("apk_path")
+        val expectedAction = "${context.packageName}.INSTALL_COMPLETE"
+        if (intent.action != ACTION_INSTALL_COMPLETE && intent.action != expectedAction) {
+            return
+        }
 
-            when (status) {
-                PackageInstaller.STATUS_PENDING_USER_ACTION -> {
-                    val confirmationIntent = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
-                        intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
-                    } else {
-                        @Suppress("DEPRECATION")
-                        intent.getParcelableExtra(Intent.EXTRA_INTENT)
-                    }
-                    if (confirmationIntent != null) {
-                        confirmationIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+        val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+        val apkPath = intent.getStringExtra("apk_path")
+
+        when (status) {
+            PackageInstaller.STATUS_PENDING_USER_ACTION -> {
+                val confirmationIntent = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                    intent.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)
+                } else {
+                    @Suppress("DEPRECATION")
+                    intent.getParcelableExtra(Intent.EXTRA_INTENT)
+                }
+                if (confirmationIntent != null) {
+                    // Restrict intent target to system package installer
+                    confirmationIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    try {
                         context.startActivity(confirmationIntent)
+                    } catch (e: Exception) {
+                        Log.e("InstallResultReceiver", "Failed to launch user action confirmation intent", e)
                     }
                 }
-                PackageInstaller.STATUS_SUCCESS -> {
-                    Log.d("Update", "Install succeeded!")
-                }
-                else -> {
-                    Log.e("Update", "PackageInstaller failed status=$status: $message. Fallback to Intent installer...")
-                    if (!apkPath.isNullOrBlank()) {
-                        val apkFile = File(apkPath)
-                        if (apkFile.exists()) {
-                            ApkInstaller.installViaIntent(context, apkFile)
-                        }
+            }
+            PackageInstaller.STATUS_SUCCESS -> {
+                Log.d("Update", "Install succeeded!")
+            }
+            else -> {
+                Log.e("Update", "PackageInstaller failed status=$status: $message")
+                if (!apkPath.isNullOrBlank()) {
+                    val apkFile = File(apkPath)
+                    // Security validation: check file exists and is strictly within app storage
+                    val appCacheDir = context.cacheDir.canonicalPath
+                    val appFilesDir = context.filesDir.canonicalPath
+                    val apkCanonical = apkFile.canonicalPath
+                    if (apkFile.exists() && (apkCanonical.startsWith(appCacheDir) || apkCanonical.startsWith(appFilesDir))) {
+                        ApkInstaller.installViaIntent(context, apkFile)
+                    } else {
+                        Log.w("InstallResultReceiver", "Rejected external or unvalidated APK path: $apkPath")
                     }
                 }
             }

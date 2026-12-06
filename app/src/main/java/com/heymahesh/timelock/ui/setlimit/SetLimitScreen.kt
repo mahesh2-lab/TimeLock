@@ -530,10 +530,10 @@ fun SetLimitContent(
                         }
                     }
 
-                    if (uiState.errorMessage != null) {
+                    uiState.errorMessage?.let { errorMsg ->
                         Spacer(modifier = Modifier.height(TimeLockTheme.spacing.gutterMd))
                         Text(
-                            text = uiState.errorMessage!!,
+                            text = errorMsg,
                             style = TimeLockTheme.typography.bodyMd,
                             color = TimeLockTheme.statusColors.statusBlocked
                         )
